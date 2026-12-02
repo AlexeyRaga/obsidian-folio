@@ -2,7 +2,53 @@
 
 An independent Obsidian book-library plugin adapted from Reel 0.9.69. It uses Reel’s sidebar, compact toolbar, cover/dense/list modes and detail composition. It provides a cover grid, book details, explicit reading status, half-star ratings, liked/filter/sort controls and visible Open note navigation. Ordinary Markdown frontmatter is authoritative.
 
-Open Library and Litres search, Add book, Update metadata and Change cover now work with previews and local cover storage. My notes renders the book note body; Annotations displays an existing linked annotation note. Native reMarkable Cloud catalog, progress and annotation synchronization are implemented; see the documented format limits. See [progress and verification](docs/PROGRESS.md) for the exact baseline, scope, checks and remaining gaps.
+Open Library and Litres search, Add book and Update metadata work with previews and local cover storage. My notes renders the book note body; Annotations displays an existing linked annotation note. Native reMarkable Cloud catalog, progress and annotation synchronization are implemented; see the documented format limits. See [progress and verification](docs/PROGRESS.md) for the exact baseline, scope, checks and remaining gaps.
+
+## Install
+
+Folio 0.8.4 is the first public release. Download **folio-0.8.4.zip** from
+[GitHub Releases](https://github.com/AlexeyRaga/obsidian-folio/releases/latest),
+extract it, and copy the `folio` directory into `<your vault>/.obsidian/plugins/`.
+The plugin files must be directly inside `.obsidian/plugins/folio/`.
+Restart Obsidian, then enable **Folio** in **Settings → Community plugins**.
+When updating an existing installation, replace only `main.js`, `manifest.json`,
+`styles.css`, `LICENSE` and `NOTICE`; keep your existing `data.json`.
+
+Folio has not yet been approved for the Obsidian Community Plugins directory.
+GitHub publication does not make it available in the in-app catalog automatically.
+
+## Get started
+
+- Open Folio from the ribbon or command palette.
+- Use **Add book** to search Litres or Open Library and choose a catalog result.
+- Open a cover to see details, change status/rating or choose **Open note**.
+- Use **Update metadata** for a selected book or **Update library** for a batch.
+- Use **Choose local cover** when a catalog has no suitable image.
+- To connect reMarkable, open **Settings → Folio → reMarkable Cloud**, register
+  once, select a source folder and refresh. See the [connection guide](docs/REMARKABLE.md).
+
+## Compatibility, privacy and limits
+
+The local library requires Obsidian 1.7.2 or later. reMarkable connection also
+requires a version providing SecretStorage (introduced in Obsidian 1.11.4);
+update Obsidian if connection reports that storage is unavailable.
+Desktop has been exercised; physical iOS/Android behavior has not been verified.
+
+Catalog searches send the search terms to Litres/Open Library; enrichment and
+cover retrieval contact those providers and their image hosts. reMarkable sync
+contacts reMarkable Cloud and keeps its device token in Obsidian SecretStorage.
+Folio does not download EPUB/PDF book files. Imported annotations stay in the
+vault; no OCR service is used. No other book plugin is required.
+
+Catalog coverage varies: some books and exact editions are absent. Existing
+manual values are preserved, and uncertain batch matches require review. Pending
+metadata proposals are kept only for the current plugin session.
+
+The reMarkable protocol is reverse engineered. Uncommon annotation formats or
+ambiguous erasures can be rejected while preserving existing local annotations.
+Removing a source document does not delete its local note; full source absence
+reconciliation is not implemented. Automated migration/rollback from other book
+plugins is not included. Device positions do not create reading-history dates.
 
 ## Development
 
@@ -16,7 +62,7 @@ npm run build
 npm run package
 ```
 
-Installable development artifact: `dist/folio-0.8.3.zip`. MIT attribution is included. Develop and verify with synthetic cards in a separate test vault.
+Installable development artifact: `dist/folio-0.8.4.zip`. MIT attribution is included. Develop and verify with synthetic cards in a separate test vault.
 
 ## Isolated verification
 
