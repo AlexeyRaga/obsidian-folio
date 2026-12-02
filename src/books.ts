@@ -126,5 +126,5 @@ export function positionLabel(b: Book): string | undefined {
     total < page
   )
     return;
-  return `Position: page ${page} of ${total}${typeof percent === "number" && Number.isFinite(percent) && percent >= 0 && percent <= 100 ? ` (${percent}%)` : ""}`;
+  return `${p["remarkable-position-stale"] === true ? "Last known position" : "Position"}: page ${page} of ${total}${typeof percent === "number" && Number.isFinite(percent) && percent >= 0 && percent <= 100 ? ` (${percent}%)` : ""}`;
 }

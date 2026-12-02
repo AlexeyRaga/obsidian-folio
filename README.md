@@ -16,7 +16,7 @@ npm run build
 npm run package
 ```
 
-Installable development artifact: `dist/folio-0.3.0.zip`. MIT attribution is included. Do not install into the live library before a reviewed migration/cutover.
+Installable development artifact: `dist/folio-0.4.0.zip`. MIT attribution is included. Do not install into the live library before a reviewed migration/cutover.
 
 ## Isolated verification
 
@@ -63,3 +63,8 @@ Reel's installed plugin, movie settings and film/series notes remain independent
 The 0.3.0 interface directly adapts Reel’s view/filter/detail/picker structures. See [gallery](docs/verification/0.3.0/gallery.png), [detail](docs/verification/0.3.0/detail.png) and [progress](docs/PROGRESS.md).
 
 `npm run test:ui` checks the fixed test vault after preparing the optional public-book visual fixtures with `node scripts/prepare-visual-fixtures.mjs`. That preparation requests only public catalog metadata/images and writes only the isolated Visual fixture area.
+
+Native source preview (0.4.0): token/code connection through Obsidian SecretStorage,
+recursive reMarkable catalog and independent position snapshots. Manual refresh
+only; Cloud annotations and migration are still pending. See
+[connection, schema, verification and limits](docs/REMARKABLE.md).

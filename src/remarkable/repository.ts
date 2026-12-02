@@ -1,0 +1,142 @@
+import { App, normalizePath, TFile } from "obsidian";
+import { Properties } from "../books";
+import { Catalog } from "./cloud";
+import { selectBooks, sourceProperties } from "./model";
+export interface SyncSummary {
+  created: number;
+  updated: number;
+  unchanged: number;
+  conflicts: number;
+  failed: number;
+}
+export class SourceRepository {
+  private busy = false;
+  constructor(
+    private app: App,
+    private folder: () => string,
+    private active: () => boolean = () => true,
+  ) {}
+  async apply(
+    catalog: Catalog,
+    rootID: string,
+    tags: string[],
+  ): Promise<SyncSummary> {
+    if (this.busy) throw new Error("A reMarkable refresh is already running.");
+    this.busy = true;
+    try {
+      const books = selectBooks(catalog.items, rootID, tags);
+      const folder = normalizePath(this.folder()).replace(/\/$/, "");
+      if (
+        !folder ||
+        folder.startsWith("/") ||
+        folder.split("/").some((p) => p === ".." || p === ".")
+      )
+        throw new Error("Invalid book notes folder.");
+      const indexed = new Map<string, TFile[]>();
+      for (const file of this.app.vault
+        .getMarkdownFiles()
+        .filter((f) => f.path.startsWith(folder + "/"))) {
+        const p = this.app.metadataCache.getFileCache(file)?.frontmatter;
+        if (p?.type === "book" && typeof p["remarkable-uuid"] === "string") {
+          const id = p["remarkable-uuid"];
+          indexed.set(id, [...(indexed.get(id) || []), file]);
+        }
+      }
+      const report: SyncSummary = {
+        created: 0,
+        updated: 0,
+        unchanged: 0,
+        conflicts: 0,
+        failed: catalog.failed.length,
+      };
+      for (const book of books) {
+        if (!this.active()) throw new Error("reMarkable refresh cancelled.");
+        const matches = indexed.get(book.item.id) || [];
+        if (matches.length > 1) {
+          report.conflicts++;
+          continue;
+        }
+        const values = sourceProperties(book);
+        try {
+          if (matches.length) {
+            const current = this.app.metadataCache.getFileCache(
+              matches[0],
+            )?.frontmatter;
+            const desired = {
+              ...values,
+              "remarkable-position-stale": !book.position,
+            };
+            if (
+              current &&
+              Object.entries(desired).every(
+                ([key, value]) =>
+                  JSON.stringify(current[key]) === JSON.stringify(value),
+              )
+            ) {
+              report.unchanged++;
+              continue;
+            }
+            let changed = false;
+            await this.app.fileManager.processFrontMatter(
+              matches[0],
+              (p: Properties) => {
+                if (!this.active())
+                  throw new Error("reMarkable refresh cancelled.");
+                if (p.type !== "book" || p["remarkable-uuid"] !== book.item.id)
+                  throw new Error("Source identity changed.");
+                for (const [key, value] of Object.entries(values))
+                  if (JSON.stringify(p[key]) !== JSON.stringify(value)) {
+                    p[key] = value;
+                    changed = true;
+                  }
+                // A missing valid position leaves the last known snapshot intact, explicitly stale.
+                const stale = !book.position;
+                if (p["remarkable-position-stale"] !== stale) {
+                  p["remarkable-position-stale"] = stale;
+                  changed = true;
+                }
+              },
+            );
+            report[changed ? "updated" : "unchanged"]++;
+          } else {
+            const path = `${folder}/reMarkable ${book.item.id}.md`;
+            if (this.app.vault.getAbstractFileByPath(path)) {
+              report.conflicts++;
+              continue;
+            }
+            for (const part of folder
+              .split("/")
+              .map((_, i, parts) => parts.slice(0, i + 1).join("/")))
+              if (!this.app.vault.getAbstractFileByPath(part))
+                await this.app.vault.createFolder(part);
+            const title =
+              typeof book.item.metadata.visibleName === "string"
+                ? book.item.metadata.visibleName
+                : "Untitled book";
+            const p: Properties = {
+              type: "book",
+              title,
+              ...values,
+              "remarkable-position-stale": !book.position,
+            };
+            const frontmatter = Object.entries(p)
+              .filter(([, v]) => v !== undefined)
+              .map(([k, v]) => `${k}: ${JSON.stringify(v)}`)
+              .join("\n");
+            await this.app.vault.create(
+              path,
+              `---\n${frontmatter}\n---\n\n## My notes\n\n`,
+            );
+            report.created++;
+          }
+        } catch {
+          report.failed++;
+        }
+      }
+      // Missing/filtered/unavailable sources never delete or detach local cards.
+      return report;
+    } finally {
+      this.busy = false;
+    }
+  }
+}

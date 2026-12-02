@@ -1,0 +1,11 @@
+{
+  "vault": "/tmp/Folio-Test-Vault",
+  "checks": [
+    "Native source repository creates an ordinary Markdown card in isolated vault",
+    "User can edit personal fields and body independently",
+    "Actual processFrontMatter preserves personal body, Finished and unknown properties",
+    "Unchanged source refresh preserves actual file modification time",
+    "Connection settings clearly expose token/code/folder/refresh and preview limits",
+    "Installed Obsidian exposes the supported SecretStorage API (no secrets read)"
+  ]
+}

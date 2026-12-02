@@ -31,21 +31,28 @@ import { CatalogModal } from "./ui/catalog";
 import { suggestions } from "./util/suggest";
 import { measure, stampWidth } from "./util/panewidth";
 import { BookFilters } from "./ui/filters";
+import {
+  RemarkableIntegration,
+  SourceSettings,
+} from "./remarkable/integration";
 const VIEW = "folio-library";
 interface Settings {
   libraryFolder: string;
   libraryLayout: "grid" | "dense" | "list";
   librarySort: "title" | "author" | "rating";
   librarySortFlip: boolean;
+  remarkable: SourceSettings;
 }
 export default class FolioPlugin extends Plugin {
   private dialogs = new Set<CatalogModal>();
   onunload(): void {
+    this.remarkable?.dispose();
     for (const modal of this.dialogs) modal.close();
     this.dialogs.clear();
   }
   catalog = new CatalogClient();
   metadata!: MetadataRepository;
+  remarkable!: RemarkableIntegration;
   catalogDialog(existing?: Book, coverOnly = false): void {
     const modal: CatalogModal = new CatalogModal(
       this.app,
@@ -63,6 +70,7 @@ export default class FolioPlugin extends Plugin {
     libraryLayout: "grid",
     librarySort: "title",
     librarySortFlip: false,
+    remarkable: { rootFolder: "", includeTags: [] },
   };
   async saveViewPreferences(
     layout: "grid" | "dense" | "list",
@@ -105,6 +113,32 @@ export default class FolioPlugin extends Plugin {
       if (typeof preferences.librarySortFlip === "boolean")
         this.settings.librarySortFlip = preferences.librarySortFlip;
     }
+    if (
+      saved &&
+      typeof saved === "object" &&
+      "remarkable" in saved &&
+      saved.remarkable &&
+      typeof saved.remarkable === "object"
+    ) {
+      const source = saved.remarkable as Record<string, unknown>;
+      if (typeof source.rootFolder === "string")
+        this.settings.remarkable.rootFolder = source.rootFolder;
+      if (Array.isArray(source.includeTags))
+        this.settings.remarkable.includeTags = source.includeTags.filter(
+          (v): v is string => typeof v === "string",
+        );
+    }
+    this.remarkable = new RemarkableIntegration(
+      this.app,
+      this.settings.remarkable,
+      () => this.saveData(this.settings),
+      () => this.settings.libraryFolder,
+    );
+    this.addCommand({
+      id: "refresh-remarkable",
+      name: "Refresh reMarkable catalog and positions",
+      callback: () => void this.remarkable.refresh(),
+    });
     this.registerView(VIEW, (leaf) => new FolioView(leaf, this));
     this.addRibbonIcon("library-big", "Open Folio", () => void this.open());
     this.addCommand({
@@ -207,6 +241,7 @@ class FolioSettings extends PluginSettingTab {
           await this.plugin.saveData(this.plugin.settings);
         }),
       );
+    this.plugin.remarkable.display(this.containerEl.createDiv());
   }
 }
 class FolioView extends ItemView {

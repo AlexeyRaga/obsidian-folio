@@ -1,0 +1,218 @@
+/** Narrow read-only Cloud protocol. No generic URL/hash/file download API is exported. */
+export interface CloudRequest {
+  url: string;
+  method: "GET" | "POST";
+  headers: Record<string, string>;
+  body?: string;
+}
+export interface CloudResponse {
+  status: number;
+  text: string;
+}
+export type CloudTransport = (request: CloudRequest) => Promise<CloudResponse>;
+export interface Entry {
+  id: string;
+  hash: string;
+  size: number;
+  subfiles: number;
+}
+export interface SourceItem {
+  id: string;
+  hash: string;
+  metadata: Record<string, unknown>;
+  content: Record<string, unknown>;
+}
+export interface Catalog {
+  items: SourceItem[];
+  failed: string[];
+  complete: boolean;
+}
+const AUTH = "https://webapp-prod.cloud.remarkable.engineering";
+const CLOUD = "https://eu.tectonic.remarkable.com";
+const HASH = /^[a-f0-9]{64}$/;
+export const UUID =
+  /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+const LIMIT = 8 * 1024 * 1024;
+export function object(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new Error("Invalid reMarkable metadata.");
+  return value as Record<string, unknown>;
+}
+export function parseEntries(raw: string): Entry[] {
+  const lines = raw.trimEnd().split("\n");
+  const version = lines.shift();
+  let count: number | undefined;
+  if (version === "4") {
+    const info = lines.shift()?.split(":");
+    if (!info || info.length !== 4 || info[0] !== "0" || !/^\d+$/.test(info[2]))
+      throw new Error("Invalid reMarkable index.");
+    count = Number(info[2]);
+  } else if (version !== "3")
+    throw new Error("Unsupported reMarkable index version.");
+  if (lines.length > 20000 || (count !== undefined && count !== lines.length))
+    throw new Error("Invalid reMarkable index size.");
+  const seen = new Set<string>();
+  return lines.map((line) => {
+    const [hash, type, id, subfiles, size, extra] = line.split(":");
+    if (
+      extra !== undefined ||
+      !HASH.test(hash) ||
+      !["0", "80000000"].includes(type) ||
+      !id ||
+      seen.has(id) ||
+      !/^\d+$/.test(subfiles) ||
+      !/^\d+$/.test(size) ||
+      !Number.isSafeInteger(Number(size))
+    )
+      throw new Error("Invalid reMarkable index entry.");
+    seen.add(id);
+    return { id, hash, subfiles: Number(subfiles), size: Number(size) };
+  });
+}
+function token(value: string): string {
+  const clean = value.trim();
+  if (!clean || clean.length > 16384 || /\s/.test(clean))
+    throw new Error("Invalid reMarkable token.");
+  return clean;
+}
+export class CloudAuthError extends Error {
+  constructor() {
+    super(
+      "reMarkable authentication expired or was rejected. Reconnect your token.",
+    );
+  }
+}
+export class ReadOnlyCloud {
+  private session?: string;
+  constructor(
+    private transport: CloudTransport,
+    private deviceToken: string,
+  ) {
+    token(deviceToken);
+  }
+  private async request(request: CloudRequest): Promise<string> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const response = await Promise.race([
+        this.transport(request),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error()), 20000);
+        }),
+      ]);
+      if (response.status === 401 || response.status === 403) {
+        this.session = undefined;
+        throw new CloudAuthError();
+      }
+      if (response.status < 200 || response.status >= 300) throw new Error();
+      if (new TextEncoder().encode(response.text).length > LIMIT)
+        throw new Error();
+      return response.text;
+    } catch (error) {
+      // Never propagate provider bodies, headers, URLs or transport exceptions.
+      if (error instanceof CloudAuthError) throw error;
+      throw new Error(
+        "reMarkable request failed or exceeded its limits. Retry the refresh.",
+      );
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+  static async register(
+    transport: CloudTransport,
+    code: string,
+    deviceID: string,
+  ): Promise<string> {
+    if (!/^[a-zA-Z0-9]{8}$/.test(code) || !UUID.test(deviceID))
+      throw new Error(
+        "Enter the eight-character reMarkable registration code.",
+      );
+    const client = new ReadOnlyCloud(transport, "registration");
+    return token(
+      await client.request({
+        url: `${AUTH}/token/json/2/device/new`,
+        method: "POST",
+        headers: {
+          Authorization: "Bearer",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ code, deviceDesc: "browser-chrome", deviceID }),
+      }),
+    );
+  }
+  private async get(path: string, filename?: string): Promise<string> {
+    if (!this.session)
+      this.session = token(
+        await this.request({
+          url: `${AUTH}/token/json/2/user/new`,
+          method: "POST",
+          headers: { Authorization: `Bearer ${this.deviceToken}` },
+        }),
+      );
+    return this.request({
+      url: CLOUD + path,
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${this.session}`,
+        ...(filename ? { "rm-filename": filename } : {}),
+      },
+    });
+  }
+  private async index(id: string, hash: string): Promise<Entry[]> {
+    if ((id !== "root" && !UUID.test(id)) || !HASH.test(hash))
+      throw new Error("Invalid reMarkable index reference.");
+    return parseEntries(
+      await this.get(`/sync/v3/files/${hash}`, `${id}.docSchema`),
+    );
+  }
+  private async metadata(
+    entry: Entry,
+    id: string,
+    extension: "metadata" | "content",
+  ): Promise<Record<string, unknown>> {
+    if (
+      !UUID.test(id) ||
+      entry.id !== `${id}.${extension}` ||
+      !HASH.test(entry.hash) ||
+      entry.size > LIMIT
+    )
+      throw new Error("Forbidden reMarkable file request.");
+    return object(
+      JSON.parse(await this.get(`/sync/v3/files/${entry.hash}`, entry.id)),
+    );
+  }
+  async catalog(): Promise<Catalog> {
+    const root = object(JSON.parse(await this.get("/sync/v4/root")));
+    if (
+      typeof root.hash !== "string" ||
+      !HASH.test(root.hash) ||
+      ![3, 4].includes(Number(root.schemaVersion))
+    )
+      throw new Error("Unsupported reMarkable root metadata.");
+    const refs = await this.index("root", root.hash);
+    const result: Catalog = { items: [], failed: [], complete: true };
+    // Deliberately sequential: bounded requests and no full account export in plugin settings.
+    for (const ref of refs) {
+      if (!UUID.test(ref.id)) {
+        result.complete = false;
+        continue;
+      }
+      try {
+        const entries = await this.index(ref.id, ref.hash);
+        const meta = entries.find((e) => e.id === `${ref.id}.metadata`);
+        const content = entries.find((e) => e.id === `${ref.id}.content`);
+        if (!meta || !content) throw new Error();
+        result.items.push({
+          id: ref.id,
+          hash: ref.hash,
+          metadata: await this.metadata(meta, ref.id, "metadata"),
+          content: await this.metadata(content, ref.id, "content"),
+        });
+      } catch (error) {
+        if (error instanceof CloudAuthError) throw error;
+        result.failed.push(ref.id);
+        result.complete = false;
+      }
+    }
+    return result;
+  }
+}

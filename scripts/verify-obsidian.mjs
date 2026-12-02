@@ -204,3 +204,6 @@ await writeFile(
   JSON.stringify({ vault, checks: results }, null, 2),
 );
 console.log(`${results.length} real Obsidian integration checks passed`);
+
+if (process.argv.includes("--remarkable"))
+  await import("./verify-remarkable-local.mjs");
