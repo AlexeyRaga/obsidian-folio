@@ -132,3 +132,13 @@
  .folio-view .folio-filterbar .folio-seg-btn { height:44px; min-height:44px; }
 }
 .folio-view .folio-control .folio-heart { display:inline-flex; flex-direction:row; max-width:none; white-space:nowrap; align-items:center; line-height:1.3; }
+
+.folio-cell-position { color: var(--text-muted); font-size: var(--font-ui-smaller); margin-top: 2px; }
+.folio-reading-position .folio-progress { margin: 10px 0; }
+
+.folio-annotations .internal-embed[src$=".svg"] img {
+  background: #f8f7f3;
+  border-radius: 6px;
+  max-height: 440px;
+  max-width: 100%;
+}

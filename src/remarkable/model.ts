@@ -10,6 +10,18 @@ const names = (v: unknown): string[] =>
         .map((t) => (typeof t === "string" ? t : record(t).name))
         .filter((t): t is string => typeof t === "string")
     : [];
+export function pageOrder(content: Properties): string[] {
+  const modern = record(content.cPages);
+  let pages: string[];
+  if (Array.isArray(modern.pages)) {
+    // The actual SDK and reference preserve array order. idx is an opaque fractional key.
+    pages = modern.pages
+      .filter((p) => record(p).deleted === undefined)
+      .map((p) => record(p).id)
+      .filter((id): id is string => typeof id === "string");
+  } else pages = names(content.pages);
+  return pages;
+}
 export interface Position {
   page: number;
   count: number;
@@ -22,14 +34,7 @@ export function position(
   metadata: Properties,
 ): Position | undefined {
   const modern = record(content.cPages);
-  let pages: string[];
-  if (Array.isArray(modern.pages)) {
-    // The actual SDK and reference preserve array order. idx is an opaque fractional key.
-    pages = modern.pages
-      .filter((p) => record(p).deleted === undefined)
-      .map((p) => record(p).id)
-      .filter((id): id is string => typeof id === "string");
-  } else pages = names(content.pages);
+  const pages = pageOrder(content);
   if (!pages.length || new Set(pages).size !== pages.length) return;
   const lastID = record(modern.lastOpened).value;
   let index: number;

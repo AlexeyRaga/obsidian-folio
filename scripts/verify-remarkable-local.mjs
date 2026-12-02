@@ -27,7 +27,7 @@ const bundle = await build({
   write: false,
   format: "iife",
   globalName: "FolioSourceQA",
-  alias: {obsidian: "./tests/remarkable-stub.ts"},
+  alias: { obsidian: "./tests/remarkable-stub.ts" },
   target: "es2018",
   minify: true,
 });
@@ -92,7 +92,7 @@ check(
 );
 check(
   evaluate(
-    `const plugin=app.plugins.plugins.folio;const host=document.createElement('div');plugin.remarkable.display(host);const text=host.textContent;const passwords=host.querySelectorAll('input[type=password]').length;return passwords===2&&text.includes('Refresh now')&&text.includes('Book files are never downloaded')&&text.includes('Highlights and handwriting are not imported');`,
+    `const plugin=app.plugins.plugins.folio;const host=document.createElement('div');plugin.remarkable.display(host);const text=host.textContent;const passwords=host.querySelectorAll('input[type=password]').length;return passwords===2&&text.includes('Refresh now')&&text.includes('Book files are never downloaded')&&text.includes('Handwriting stays local as SVG');`,
   ),
   "Connection settings clearly expose token/code/folder/refresh and preview limits",
 );

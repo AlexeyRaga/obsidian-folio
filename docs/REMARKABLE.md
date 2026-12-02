@@ -1,4 +1,4 @@
-# Native reMarkable source preview — 0.4.0
+# Native reMarkable source preview — 0.5.0
 
 ## Implemented boundary
 
@@ -6,9 +6,10 @@ Folio has its own narrow read-only Cloud client. It does not load Tagged Sync,
 read other plugin settings, use cookies or automate browser authentication.
 The only Cloud endpoints in the executable client are the official device/user
 token exchanges, `/sync/v4/root` and `/sync/v3/files/<hash>` for validated index,
-`.metadata` and `.content` references. There is no public arbitrary-file/hash
-retrieval method. PDF/EPUB/ZIP/thumbnail and all annotation payloads are ignored
-in this catalog/position preview. Covers continue to come from book catalogs.
+`.metadata` and `.content` references, plus strictly scoped separate `.rm`,
+`.highlights/<page>.json` and `<page>-metadata.json` annotation sidecars. There
+is no public arbitrary-file/hash retrieval method. PDF/EPUB/ZIP/thumbnail
+payloads are ignored. Covers continue to come from book catalogs.
 
 Protocol reference inspected: [rmapi-js](https://github.com/erikbrinkman/rmapi-js/tree/7967ecb5177d4bacba0527bed0b384aedb889308),
 version 14.4.3, commit `7967ecb5177d4bacba0527bed0b384aedb889308`.
@@ -17,6 +18,9 @@ version 14.4.3, commit `7967ecb5177d4bacba0527bed0b384aedb889308`.
 notice retained in NOTICE. The pinned raw.ts was byte-compared against the
 inspected archive. The full SDK was evaluated but is not bundled: its writable
 and book-file APIs and runtime/polyfill dependencies are unnecessary here.
+Parser-only rm5/rm6/codes source and original tests are retained under
+upstream/rmapi-js; bounded ES2018-compatible adaptations live in
+src/remarkable/parser. No third-party runtime dependency was added.
 This protocol is reverse engineered, not a promise of a stable official API.
 
 Tests use synthetic payloads shaped from those actual schemas. No owner account
@@ -86,16 +90,103 @@ session stops the catalog operation. Individual malformed items are counted as
 partial failures; a missing selected root aborts before note writes. Unloading
 the plugin stops further requests/writes after the current API operation.
 
-This is manual catalog/position synchronization, not the full native milestone:
-no scheduler, persistent metadata cache, per-document error/retry UI, annotation
-fetch/parser/SVG rendering, source absence reconciliation, explicit matching of
-multiple device copies to one work, or migration preview/backups/rollback yet.
-The catalog is reread on refresh; unchanged local properties are not rewritten.
-Physical mobile behavior and actual account authentication still need validation.
-The connection settings have structural DOM checks; a settings screenshot in
-the separate native Settings window has not been captured/visually approved.
+This remains manual synchronization: no scheduler, persistent metadata cache,
+source absence reconciliation, explicit matching of multiple device copies to
+one work, or migration preview/backups/rollback yet. The catalog is reread on
+refresh; unchanged local properties are not rewritten. Physical mobile behavior
+and actual account authentication still need validation. Settings have DOM checks,
+not a visually approved native Settings-window capture.
 
-Next: connect only the isolated preview and validate sanitized schema observations
-without exporting the catalog; then implement separate highlight and .rm transport
-allowlists, incremental signatures and locally rendered ink without backgrounds,
-OCR or book downloads. Live cutover remains a separately reviewed operation.
+## Annotations and reading progress — 0.5.0
+
+The optional Sync annotations setting imports textual highlight fragments,
+modern glyph highlights, typed root-text runs and visible handwritten strokes.
+One source note per document UUID is linked from remarkable-annotations on the
+book. Personal book note bodies are never changed. Folio renders the source note
+in Annotations and exposes Open annotations. Page order is shared with position
+extraction; document UUID and page UUID remain explicit. Source provenance is a
+collapsed callout, with the document link and exact page ID. No unverified
+page-specific web URL is invented.
+
+Reading position now also has Reel's actual thin cover progress bar and a
+percentage caption in the gallery, and a source page/count/percentage bar in
+detail. This is device position, independent of manual status. 100% does not
+finish a book, and unknown/stale positions are not reading sessions.
+
+### State and safe writes
+
+Sync state lives in separate properties of the annotation source note:
+
+- folio-annotation-version: schema number.
+- folio-annotation-signature: SHA-256 of parser version, ordered active page IDs
+  and sorted permitted sidecar IDs/hashes.
+- folio-annotation-body-hash: SHA-256 of the last imported block body.
+- folio-annotation-assets: list of local content-addressed SVG paths. The final
+  SHA-256 component of each filename is checked against its current bytes.
+
+No serialized state JSON is stored in the body or in one property. The only body
+control markers are `<!-- folio-annotations:start -->` and
+`<!-- folio-annotations:end -->`. Text around them remains untouched. Checksums
+and markers protect user edits rather than treating them as machine-owned data.
+
+Ordinary book properties use processFrontMatter. The source note's imported
+body and checksum/signature properties must commit atomically: one vault.process
+transaction uses Obsidian getFrontMatterInfo/parseYaml/stringifyYaml to update
+both, preserving unknown property values and all text outside the managed block.
+YAML formatting in this source note may normalize; its user field values remain.
+The callback checks the previous block and previous state again, so a concurrent
+managed edit is a conflict. Body changes and their checksum cannot be split by
+an interrupted two-step write. There is no second authoritative settings copy.
+
+Unchanged signatures skip sidecar downloads and parsing, after checking local
+block/assets for manual edits. A new empty source stores only an empty signature
+property on the book and creates no empty annotation note. If all remote marks
+are removed later, only the existing managed content changes; notes and old SVGs
+are not deleted. Content-addressed SVGs are immutable: edits are conflicts and
+old versions remain available. A crash/conflict can leave an unreferenced SVG;
+this preview deliberately performs no automatic attachment cleanup.
+
+Existing legacy annotation notes are not silently adopted or rewritten. Missing
+markers/state, duplicate source identities, local managed-block changes and local
+SVG changes are conflicts. Annotation failures are isolated per book; settings
+show the affected card paths and fixed English reasons. No raw source text,
+provider responses or secrets are logged or saved into plugin settings.
+
+### Rendering and bounds
+
+SVGs contain only local numeric vector shapes, with transparent background and
+no image, book background, text/OCR, script or remote asset. Folio displays them
+on a plain light canvas so dark ink remains visible under the dark theme; that
+canvas is CSS, not part of the SVG/book. Stroke widths/colors are a bounded
+approximation, not pixel-identical device brush simulation. Literal quoting
+escapes imported Markdown/HTML/embed syntax.
+
+Annotations are limited to 2,000 active pages, 6,000 allowed sidecars, 16 MiB per
+file and 64 MiB per document, with limits checked before retrieval where possible
+and again on actual bytes. Every retrieved sidecar is verified against its hash.
+Parsers have bounded item/point counts, nesting and text; a rendered SVG and an
+annotation body are each limited to 8 MiB. Requests cannot stream-abort bytes
+already received by Obsidian requestUrl.
+
+Modern hidden layers and single-item tombstones are handled; deleted document
+pages are excluded. Unresolved eraser strokes, multi-item scene erasures,
+ambiguous duplicate/visibility states, cycles and unknown/malformed scene blocks
+fail conservatively and preserve previous annotations. The parser may recognize
+more formats than this strict renderer accepts. Legacy layer visibility is
+respected when provided in its page metadata; unknown firmware semantics still
+need authenticated device examples. Annotation imports never overwrite position
+or manual status, and a failed annotation does not undo a successful position
+refresh for that book.
+
+### Actual verification and next step
+
+Offline source tests use invented content and independently retained upstream
+binary/parser tests, not authenticated owner payloads. The isolated Obsidian
+harness exercises the native importer and supported storage/render APIs, with
+synthetic sidecars and no account token reads. Evidence lives in
+`docs/verification/0.5.0`; exact checks and gaps are recorded in PROGRESS.md.
+
+Next: validate token exchange, real catalog/position metadata and separate
+annotation sidecars in the isolated preview. Extend conservative parser cases
+against observed schemas without exporting private text/catalogs. Live install,
+legacy adoption/migration, disabling old plugins and cutover remain separate.

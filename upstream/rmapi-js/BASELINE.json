@@ -1,0 +1,14 @@
+{
+  "repository": "https://github.com/erikbrinkman/rmapi-js",
+  "commit": "7967ecb5177d4bacba0527bed0b384aedb889308",
+  "version": "14.4.3",
+  "license": "MIT",
+  "files": {
+    "LICENSE": "21fa77ff99e4becf307a44c2c79738afcc70033a9a19270f479f4910ae33e9bd",
+    "src/rm6.ts": "ab0adcae38cd87620908b37fbe277958935258a9d7fefa9662f4e2792c565336",
+    "src/rm5.ts": "9dc842bb60cb2594f1dfd1562b79e317ce481f9496dc1589017bc36427cbd2b0",
+    "src/codes.ts": "7c043fc28264a822fd0c55b9d555b9fc57ae80c0f23abf4e296ad4dd99a9a0e7",
+    "src/rm5.spec.ts": "9b79b0bbb30d9c7450621565ee91a13324f8c73b80ac09f1213570aec8ce97ef",
+    "src/rm6.spec.ts": "b42b4f3e7a3bdbc4469db66ac6b8752decf178c3abac9b9b8bbc7c23263937e6"
+  }
+}

@@ -40,3 +40,9 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Folio 0.5.0 includes parser-only adaptations of rmapi-js src/rm5.ts, rm6.ts and
+codes.ts at the same pinned revision, under the MIT notice above. Original
+source and parser tests are retained in upstream/rmapi-js. Runtime adaptations
+add resource bounds and ES2018-compatible byte/hex conversion. Cloud write,
+book-file download and OCR integrations are not bundled.

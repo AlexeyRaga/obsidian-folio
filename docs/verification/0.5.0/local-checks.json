@@ -1,0 +1,23 @@
+{
+  "vault": "/tmp/Folio-Test-Vault",
+  "checks": [
+    "Cyrillic author search",
+    "Series search",
+    "Status filter",
+    "Genre filter",
+    "Liked filter",
+    "Highest rated sort",
+    "100% position does not finish a book",
+    "My notes renders the card body",
+    "Annotations render from the separate linked note",
+    "Finished persists and detail confirms current status",
+    "Left half of fourth star persists 3.5 rating",
+    "Real frontmatter API preserves note body byte for byte",
+    "Unknown fields, lists and snapshot survive writes",
+    "Open note opens the exact Markdown file",
+    "Return from edited note refreshes detail",
+    "Open annotations resolves the linked source note",
+    "Status survives plugin reload",
+    "No captured runtime errors"
+  ]
+}

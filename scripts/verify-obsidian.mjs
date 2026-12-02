@@ -46,7 +46,7 @@ const search = (value) =>
 const select = (label, value) =>
   evaluate(`
  if(${JSON.stringify(label)}==='Sort books'){
- document.querySelector('.folio-sort-btn').click();await new Promise(r=>requestAnimationFrame(r));
+ document.querySelector('.folio-sort-btn').click();await Promise.race([new Promise(r=>requestAnimationFrame(r)),new Promise(r=>setTimeout(r,250))]);
  [...document.querySelectorAll('.menu-item-title')].find(e=>e.textContent===${JSON.stringify({ title: "Title", author: "Author", rating: "Highest rated" }[value] ?? value)}).closest('.menu-item').click();
  }else if(document.querySelector('.folio-detail-controls')){
  [...document.querySelectorAll('.folio-detail-controls button')].find(e=>e.textContent===${JSON.stringify(value)}).click();
@@ -125,7 +125,7 @@ await poll(
 check(true, "Annotations render from the separate linked note");
 select("Reading status", "Finished");
 await poll(
-  'return app.metadataCache.getCache("Books/Library/The Glass Orchard.md").frontmatter.status;',
+  'return app.metadataCache.getCache("Books/Library/The Glass Orchard.md")?.frontmatter?.status;',
   (s) => s === "Finished",
 );
 check(
@@ -138,7 +138,7 @@ evaluate(
   'const star=document.querySelectorAll(".folio-star")[3];const r=star.getBoundingClientRect();star.dispatchEvent(new MouseEvent("click",{clientX:r.left+r.width*0.25,bubbles:true}));return true;',
 );
 await poll(
-  'return app.metadataCache.getCache("Books/Library/The Glass Orchard.md").frontmatter.rating;',
+  'return app.metadataCache.getCache("Books/Library/The Glass Orchard.md")?.frontmatter?.rating;',
   (s) => s === 3.5,
 );
 check(true, "Left half of fourth star persists 3.5 rating");
@@ -165,7 +165,7 @@ evaluate(
   'const f=app.vault.getAbstractFileByPath("Books/Library/The Glass Orchard.md");await app.fileManager.processFrontMatter(f,p=>{p.status="Paused";});return true;',
 );
 await poll(
-  'return app.metadataCache.getCache("Books/Library/The Glass Orchard.md").frontmatter.status;',
+  'return app.metadataCache.getCache("Books/Library/The Glass Orchard.md")?.frontmatter?.status;',
   (s) => s === "Paused",
 );
 cli("command", "id=folio:open-library");
@@ -207,3 +207,6 @@ console.log(`${results.length} real Obsidian integration checks passed`);
 
 if (process.argv.includes("--remarkable"))
   await import("./verify-remarkable-local.mjs");
+
+if (process.argv.includes("--annotations"))
+  await import("./verify-annotations-local.mjs");

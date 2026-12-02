@@ -4,10 +4,12 @@ export interface CloudRequest {
   method: "GET" | "POST";
   headers: Record<string, string>;
   body?: string;
+  binary?: boolean;
 }
 export interface CloudResponse {
   status: number;
   text: string;
+  bytes?: Uint8Array;
 }
 export type CloudTransport = (request: CloudRequest) => Promise<CloudResponse>;
 export interface Entry {
@@ -90,7 +92,10 @@ export class ReadOnlyCloud {
   ) {
     token(deviceToken);
   }
-  private async request(request: CloudRequest): Promise<string> {
+  private async response(
+    request: CloudRequest,
+    limit = LIMIT,
+  ): Promise<CloudResponse> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const response = await Promise.race([
@@ -104,9 +109,12 @@ export class ReadOnlyCloud {
         throw new CloudAuthError();
       }
       if (response.status < 200 || response.status >= 300) throw new Error();
-      if (new TextEncoder().encode(response.text).length > LIMIT)
+      if (
+        (response.bytes?.byteLength ??
+          new TextEncoder().encode(response.text).length) > limit
+      )
         throw new Error();
-      return response.text;
+      return response;
     } catch (error) {
       // Never propagate provider bodies, headers, URLs or transport exceptions.
       if (error instanceof CloudAuthError) throw error;
@@ -116,6 +124,9 @@ export class ReadOnlyCloud {
     } finally {
       if (timer) clearTimeout(timer);
     }
+  }
+  private async request(request: CloudRequest): Promise<string> {
+    return (await this.response(request)).text;
   }
   static async register(
     transport: CloudTransport,
@@ -139,7 +150,12 @@ export class ReadOnlyCloud {
       }),
     );
   }
-  private async get(path: string, filename?: string): Promise<string> {
+  private async getResponse(
+    path: string,
+    filename?: string,
+    binary = false,
+    limit = LIMIT,
+  ): Promise<CloudResponse> {
     if (!this.session)
       this.session = token(
         await this.request({
@@ -148,14 +164,75 @@ export class ReadOnlyCloud {
           headers: { Authorization: `Bearer ${this.deviceToken}` },
         }),
       );
-    return this.request({
-      url: CLOUD + path,
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${this.session}`,
-        ...(filename ? { "rm-filename": filename } : {}),
+    return this.response(
+      {
+        url: CLOUD + path,
+        binary,
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${this.session}`,
+          ...(filename ? { "rm-filename": filename } : {}),
+        },
       },
-    });
+      limit,
+    );
+  }
+  private async get(path: string, filename?: string): Promise<string> {
+    return (await this.getResponse(path, filename)).text;
+  }
+  async annotations(
+    item: SourceItem,
+    pageIDs: string[],
+    previous?: string,
+  ): Promise<AnnotationSnapshot> {
+    if (
+      !UUID.test(item.id) ||
+      pageIDs.length > 2000 ||
+      pageIDs.some((p) => !UUID.test(p))
+    )
+      throw new Error("Invalid annotation identity.");
+    const entries = await this.index(item.id, item.hash);
+    const pages = new Set(pageIDs);
+    const files = entries
+      .flatMap((entry) => {
+        const file = annotationReference(entry, item.id);
+        return file && pages.has(file.pageID) ? [file] : [];
+      })
+      .sort((a, b) => a.id.localeCompare(b.id));
+    if (
+      files.length > 6000 ||
+      files.some((f) => f.size > 16 * 1024 * 1024) ||
+      files.reduce((sum, f) => sum + f.size, 0) > 64 * 1024 * 1024
+    )
+      throw new Error("reMarkable annotations exceed the document limits.");
+    // Include order and parser version: reorder/delete/visibility changes invalidate the snapshot.
+    const signature = await digest(
+      JSON.stringify([
+        "folio-annotations-v1",
+        pageIDs,
+        files.map((f) => [f.id, f.hash]),
+      ]),
+    );
+    if (signature === previous)
+      return { signature, unchanged: true, files: [] };
+    const loaded: AnnotationFile[] = [];
+    let total = 0;
+    for (const file of files) {
+      const response = await this.getResponse(
+        `/sync/v3/files/${file.hash}`,
+        file.id,
+        true,
+        16 * 1024 * 1024,
+      );
+      const bytes = response.bytes ?? new TextEncoder().encode(response.text);
+      total += bytes.byteLength;
+      if (total > 64 * 1024 * 1024)
+        throw new Error("reMarkable annotations exceed the document limits.");
+      if ((await digest(bytes)) !== file.hash)
+        throw new Error("reMarkable annotation integrity check failed.");
+      loaded.push({ ...file, bytes });
+    }
+    return { signature, unchanged: false, files: loaded };
   }
   private async index(id: string, hash: string): Promise<Entry[]> {
     if ((id !== "root" && !UUID.test(id)) || !HASH.test(hash))
@@ -215,4 +292,61 @@ export class ReadOnlyCloud {
     }
     return result;
   }
+}
+
+export interface AnnotationReference extends Entry {
+  pageID: string;
+  kind: "rm" | "highlights" | "page-metadata";
+}
+export interface AnnotationFile extends AnnotationReference {
+  bytes: Uint8Array;
+}
+export interface AnnotationSnapshot {
+  signature: string;
+  unchanged: boolean;
+  files: AnnotationFile[];
+}
+export function annotationReference(
+  entry: Entry,
+  documentID: string,
+): AnnotationReference | undefined {
+  if (!UUID.test(documentID) || !HASH.test(entry.hash)) return;
+  let pageID: string | undefined;
+  let kind: AnnotationReference["kind"] | undefined;
+  if (entry.id.startsWith(documentID + "/") && entry.id.endsWith(".rm")) {
+    pageID = entry.id.slice(documentID.length + 1, -3);
+    kind = "rm";
+  } else if (
+    entry.id.startsWith(documentID + ".highlights/") &&
+    entry.id.endsWith(".json")
+  ) {
+    pageID = entry.id.slice(documentID.length + 12, -5);
+    kind = "highlights";
+  } else if (
+    entry.id.startsWith(documentID + "/") &&
+    entry.id.endsWith("-metadata.json")
+  ) {
+    pageID = entry.id.slice(documentID.length + 1, -14);
+    kind = "page-metadata";
+  }
+  if (
+    !pageID ||
+    !UUID.test(pageID) ||
+    !kind ||
+    !Number.isSafeInteger(entry.size) ||
+    entry.size < 0
+  )
+    return;
+  return { ...entry, pageID, kind };
+}
+export async function digest(value: string | Uint8Array): Promise<string> {
+  const bytes =
+    typeof value === "string" ? new TextEncoder().encode(value) : value;
+  const result = await crypto.subtle.digest(
+    "SHA-256",
+    bytes as unknown as ArrayBuffer,
+  );
+  return Array.from(new Uint8Array(result), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
 }

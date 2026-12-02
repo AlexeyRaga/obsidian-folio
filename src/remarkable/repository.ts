@@ -11,6 +11,7 @@ export interface SyncSummary {
 }
 export class SourceRepository {
   private busy = false;
+  readonly applied = new Map<string, TFile>();
   constructor(
     private app: App,
     private folder: () => string,
@@ -24,6 +25,7 @@ export class SourceRepository {
     if (this.busy) throw new Error("A reMarkable refresh is already running.");
     this.busy = true;
     try {
+      this.applied.clear();
       const books = selectBooks(catalog.items, rootID, tags);
       const folder = normalizePath(this.folder()).replace(/\/$/, "");
       if (
@@ -73,6 +75,7 @@ export class SourceRepository {
                   JSON.stringify(current[key]) === JSON.stringify(value),
               )
             ) {
+              this.applied.set(book.item.id, matches[0]);
               report.unchanged++;
               continue;
             }
@@ -97,6 +100,7 @@ export class SourceRepository {
                 }
               },
             );
+            this.applied.set(book.item.id, matches[0]);
             report[changed ? "updated" : "unchanged"]++;
           } else {
             const path = `${folder}/reMarkable ${book.item.id}.md`;
@@ -123,10 +127,11 @@ export class SourceRepository {
               .filter(([, v]) => v !== undefined)
               .map(([k, v]) => `${k}: ${JSON.stringify(v)}`)
               .join("\n");
-            await this.app.vault.create(
+            const created = await this.app.vault.create(
               path,
               `---\n${frontmatter}\n---\n\n## My notes\n\n`,
             );
+            this.applied.set(book.item.id, created);
             report.created++;
           }
         } catch {

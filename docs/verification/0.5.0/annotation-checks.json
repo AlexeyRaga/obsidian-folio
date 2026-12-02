@@ -1,0 +1,17 @@
+{
+  "vault": "/tmp/Folio-Test-Vault",
+  "checks": [
+    "Actual native importer writes highlights, typed text and handwriting SVG",
+    "Personal body, Finished, rating, custom property and 100% snapshot survive import",
+    "Annotation sync fields are separate properties with no JSON service payload in the body",
+    "Atomic source body/properties update preserves user-defined source properties",
+    "Unchanged annotation refresh preserves actual source-note mtime",
+    "Actual local imported-block edit is reported as conflict and stays untouched",
+    "Gallery shows device progress in Reel bar while retaining Finished status",
+    "Detail shows exact source page/count and independent percentage",
+    "Annotations tab renders imported quotes, typed note and local SVG",
+    "Source page identity is visible and internal checksum comment stays hidden",
+    "Narrow annotation view keeps local ink and text within the viewport",
+    "Open annotations navigates to the exact generated source note"
+  ]
+}

@@ -70,7 +70,7 @@ export default class FolioPlugin extends Plugin {
     libraryLayout: "grid",
     librarySort: "title",
     librarySortFlip: false,
-    remarkable: { rootFolder: "", includeTags: [] },
+    remarkable: { rootFolder: "", includeTags: [], syncAnnotations: true },
   };
   async saveViewPreferences(
     layout: "grid" | "dense" | "list",
@@ -123,6 +123,8 @@ export default class FolioPlugin extends Plugin {
       const source = saved.remarkable as Record<string, unknown>;
       if (typeof source.rootFolder === "string")
         this.settings.remarkable.rootFolder = source.rootFolder;
+      if (typeof source.syncAnnotations === "boolean")
+        this.settings.remarkable.syncAnnotations = source.syncAnnotations;
       if (Array.isArray(source.includeTags))
         this.settings.remarkable.includeTags = source.includeTags.filter(
           (v): v is string => typeof v === "string",
@@ -842,6 +844,29 @@ class FolioView extends ItemView {
         );
       if (b.rating != null)
         poster.createDiv({ cls: "folio-cell-score", text: `${b.rating} ★` });
+      const snapshot = positionLabel(b);
+      const percent = b.properties["remarkable-progress"];
+      if (
+        snapshot &&
+        typeof percent === "number" &&
+        Number.isFinite(percent) &&
+        percent >= 0 &&
+        percent <= 100
+      ) {
+        const bar = poster.createDiv({
+          cls: "folio-cell-progress",
+          attr: {
+            role: "progressbar",
+            "aria-label": "Device reading position",
+            "aria-valuemin": "0",
+            "aria-valuemax": "100",
+            "aria-valuenow": String(percent),
+            "aria-valuetext": snapshot,
+            title: snapshot,
+          },
+        });
+        bar.style.setProperty("--folio-fill", String(percent / 100));
+      }
       const caption = cell.createDiv({
         cls:
           this.layout === "list"
@@ -856,6 +881,18 @@ class FolioView extends ItemView {
           b.status ??
           (b.rawStatus ? `Unknown status: ${b.rawStatus}` : "Status not set"),
       });
+      if (snapshot)
+        caption.createDiv({
+          cls: "folio-cell-position",
+          text:
+            typeof percent === "number" &&
+            Number.isFinite(percent) &&
+            percent >= 0 &&
+            percent <= 100
+              ? `${b.properties["remarkable-position-stale"] === true ? "Last position" : "Position"} · ${percent}%`
+              : snapshot,
+          attr: { title: snapshot },
+        });
       const open = () => {
         this.scroll = this.scroller?.scrollTop ?? 0;
         this.selected = b.path;
@@ -1077,6 +1114,26 @@ class FolioView extends ItemView {
       const box = main.createDiv({ cls: "folio-panel folio-reading-position" });
       box.createDiv({ cls: "folio-panel-title", text: "Device position" });
       box.createDiv({ text: position });
+      const percent = b.properties["remarkable-progress"];
+      if (
+        typeof percent === "number" &&
+        Number.isFinite(percent) &&
+        percent >= 0 &&
+        percent <= 100
+      ) {
+        const bar = box.createDiv({
+          cls: "folio-progress",
+          attr: {
+            role: "progressbar",
+            "aria-label": "Device reading position",
+            "aria-valuemin": "0",
+            "aria-valuemax": "100",
+            "aria-valuenow": String(percent),
+            "aria-valuetext": position,
+          },
+        });
+        bar.style.setProperty("--folio-fill", String(percent / 100));
+      }
       box.createDiv({
         cls: "folio-hint",
         text: "A saved position, not a reading session. Status is set by you.",
