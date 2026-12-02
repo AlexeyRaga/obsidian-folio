@@ -1,4 +1,5 @@
 import {
+  addIcon,
   getFrontMatterInfo,
   Component,
   MarkdownRenderer,
@@ -35,6 +36,7 @@ import {
   RemarkableIntegration,
   SourceSettings,
 } from "./remarkable/integration";
+import { FOLIO_ICON, FOLIO_ICON_SVG } from "./ui/icon";
 const VIEW = "folio-library";
 interface Settings {
   libraryFolder: string;
@@ -141,8 +143,9 @@ export default class FolioPlugin extends Plugin {
       name: "Refresh reMarkable catalog and positions",
       callback: () => void this.remarkable.refresh(),
     });
+    addIcon(FOLIO_ICON, FOLIO_ICON_SVG);
     this.registerView(VIEW, (leaf) => new FolioView(leaf, this));
-    this.addRibbonIcon("library-big", "Open Folio", () => void this.open());
+    this.addRibbonIcon(FOLIO_ICON, "Open Folio", () => void this.open());
     this.addCommand({
       id: "open-library",
       name: "Open book library",
@@ -297,7 +300,7 @@ class FolioView extends ItemView {
     return "Folio";
   }
   getIcon(): string {
-    return "library-big";
+    return FOLIO_ICON;
   }
   async onOpen(): Promise<void> {
     this.contentEl.addClass("folio-view");
@@ -418,7 +421,7 @@ class FolioView extends ItemView {
     this.iconButton(
       mobile,
       this.query.statuses.length === 1 ? this.query.statuses[0] : "Library",
-      "library-big",
+      FOLIO_ICON,
       () => {
         const menu = new Menu().setUseNativeMenu(false);
         for (const status of ["", ...STATUSES])
