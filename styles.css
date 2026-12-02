@@ -3007,3 +3007,67 @@ scroll-snap-align: none;
   max-height: 440px;
   max-width: 100%;
 }
+
+.folio-batch-covers { width: min(960px, 94vw); max-height: 90vh; }
+.folio-batch-covers .modal-content { overflow: auto; }
+.folio-batch-toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
+.folio-batch-option { display: flex; gap: 8px; align-items: center; }
+.folio-batch-status { color: var(--text-muted); margin: 12px 0; }
+.folio-batch-row { display: flex; gap: 12px; align-items: flex-start; padding: 14px 0; border-top: 1px solid var(--background-modifier-border); }
+.folio-batch-poster { width: 70px; min-width: 70px; min-height: 100px; }
+.folio-batch-poster img { width: 70px; max-height: 110px; object-fit: contain; border-radius: 5px; }
+.folio-batch-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.folio-batch-body > div { margin-top: 4px; }
+@media (max-width: 500px) { .folio-batch-row { gap: 8px; flex-wrap: wrap; } .folio-batch-poster, .folio-batch-poster img { width: 50px; min-width: 50px; } .folio-batch-body { min-width: 130px; } }
+.folio-batch-covers .folio-btn { width: auto; flex: 0 0 auto; min-width: 0; }
+.folio-batch-row > .folio-btn { margin-left: auto; align-self: flex-start; }
+
+/* Reel's pinned detail bar, with a shared book-page measure and local cover atmosphere. */
+.folio-view .folio-detail-bar,
+.folio-view:not(.is-w620) .folio-detail-bar,
+.folio-view.is-w700 .folio-detail-bar {
+ display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:6; flex:none;
+ margin:0; padding:10px 0 12px;
+ background:var(--background-primary);
+ border-bottom:1px solid var(--background-modifier-border);
+}
+.folio-view .folio-detail-bar > .folio-btn { flex:0 0 auto; }
+.folio-view .folio-detail { gap:20px; }
+.folio-view .folio-detail-page { width:100%; max-width:1280px; gap:24px; }
+.folio-view .folio-hero { position:relative; isolation:isolate; overflow:hidden; padding:28px; gap:28px; background:var(--background-secondary); }
+.folio-view .folio-hero.has-cover::before {
+ content:""; position:absolute; inset:-48px; z-index:-1; pointer-events:none;
+ background-image:var(--folio-book-art); background-position:center 40%; background-size:cover;
+ filter:blur(40px); opacity:.16;
+}
+.folio-view .folio-hero-poster { flex-basis:176px; width:176px; border:1px solid rgba(255,255,255,.08); }
+.folio-view .folio-hero-body { align-self:center; gap:14px; }
+.folio-view .folio-hero-title { font-size:clamp(24px,2.3cqw,36px); line-height:1.18; letter-spacing:-.025em; }
+.folio-view .folio-hero-sub:empty, .folio-view .folio-hero-genres:empty { display:none; }
+.folio-view .folio-detail-cols { grid-template-columns:minmax(280px,330px) minmax(0,1fr); gap:24px; }
+.folio-view .folio-detail .folio-panel { padding:20px; border:0; border-radius:12px; gap:16px; }
+.folio-view .folio-detail .folio-panel-title::after { content:""; display:block; width:28px; height:3px; margin-top:9px; border-radius:2px; background:var(--interactive-accent); }
+.folio-view .folio-detail .folio-status-row .folio-chip { flex:1 0 auto; }
+.folio-view .folio-reading-position { font-size:var(--font-ui-small); }
+.folio-view .folio-detail .folio-progress { margin:2px 0; }
+.folio-view .folio-facets { padding:4px 0; }
+@container (max-width:760px) {
+ .folio-view .folio-detail-cols { grid-template-columns:minmax(0,1fr); }
+ .folio-view .folio-hero { padding:20px; gap:20px; }
+ .folio-view .folio-hero-poster { flex-basis:130px; width:130px; }
+}
+@container (max-width:480px) {
+ .folio-view .folio-hero { flex-direction:column; gap:18px; padding:18px; }
+ .folio-view .folio-hero-poster { flex-basis:auto; width:120px; align-self:center; }
+ .folio-view .folio-hero-body { width:100%; }
+ .folio-view .folio-detail .folio-panel { padding:16px; }
+}
+
+.folio-view .folio-hero-overview { white-space:pre-line; }
+.folio-view .folio-hero-overview.is-collapsed { display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; }
+.folio-view .folio-synopsis-toggle { align-self:flex-start; padding:0; height:auto; background:transparent; border:0; box-shadow:none; color:var(--text-accent); font-size:var(--font-ui-small); }
+.folio-enrichment { width:min(960px,94vw); max-height:90vh; }
+.folio-enrichment .folio-btn { width:auto; flex:0 0 auto; }
+.folio-enrichment .folio-batch-row { align-items:flex-start; }
+
+.folio-view .folio-hero-sources { display:flex; flex-wrap:wrap; gap:8px 20px; font-size:var(--font-ui-small); margin-top:4px; }

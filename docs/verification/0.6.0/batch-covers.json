@@ -1,0 +1,15 @@
+{
+  "fixture": "Synthetic Dune cards; native Obsidian modal; in-memory write adapter",
+  "checks": {
+    "queueExcludesCovered": true,
+    "proposals": true,
+    "nonePreselected": true,
+    "strongAndReview": true,
+    "realImages": true,
+    "noWritesDuringSearch": true,
+    "coverApplied": true,
+    "manualDataPreserved": true,
+    "coverOnlyKeepsEdition": true,
+    "concurrentCoverPreserved": true
+  }
+}

@@ -1,4 +1,4 @@
-# Metadata workflows — Folio 0.3.0
+# Metadata workflows — Folio 0.6.0
 
 ## User flows
 
@@ -12,7 +12,7 @@ Cover preview comes from catalog image endpoints only. Applying reuses validated
 
 Open Library uses documented work search, work/edition JSON and edition listing endpoints. Search candidates have work IDs, while edition choices have separate edition IDs. Work-level metadata supplies neither edition language, publisher/page count nor an arbitrary edition cover. Unknown publication dates such as `xxxx` are omitted. Subjects are restricted to a small explicit genre vocabulary; unrecognized subjects remain absent rather than being imported as genres. Audio formats and explicitly audio-labeled titles cannot be applied as text editions.
 
-Litres reads structured data embedded in anonymous public catalog/search pages. JSON string chunks are decoded without executing JavaScript; only the observed `searchData`, `initialArt`, and matching Book JSON-LD records are interpreted. Text-book records are selected explicitly; audiobook hits are omitted. A single supplied series and its `art_order` are retained; multiple series are not arbitrarily collapsed. Genre categories come from `genres`, never arbitrary `tags`. This is a web-schema adapter, not a contracted/stable authenticated partner API; schema changes and network/rate-limit failures surface as errors and can be retried. A 20-second waiting timeout keeps a stalled request from holding the UI indefinitely; the underlying native request cannot be canceled through the current Obsidian requestUrl API. No account or book-file API is called.
+Litres reads structured data embedded in anonymous public catalog/search pages. JSON string chunks and bounded Flight record/path references are decoded without executing JavaScript; only the observed `searchData`, `initialArt`, and matching Book JSON-LD records are interpreted. Text-book records are selected explicitly; audiobook hits are omitted. A single supplied series and its `art_order` are retained; multiple series are not arbitrarily collapsed. Genre categories come from `genres`, never arbitrary `tags`. This is a web-schema adapter, not a contracted/stable authenticated partner API; schema changes and network/rate-limit failures surface as errors and can be retried. A 20-second waiting timeout keeps a stalled request from holding the UI indefinitely; the underlying native request cannot be canceled through the current Obsidian requestUrl API. No account or book-file API is called.
 
 Public payload subsets and their source URLs are recorded in `tests/fixtures/README.md`. Live verification used Jane Austen's Pride and Prejudice (work OL66554W, selected hardcover OL50444320M) and Сергей Лукьяненко's Ночной Дозор (Litres 119466, Дозоры volume 1). Full book files and reading samples were not requested.
 
@@ -25,7 +25,7 @@ Existing bibliographic fields are retained: title, author, genre, published, ser
 - `openlibrary-work-id`, `openlibrary-edition-id`, `litres-edition-id`: separate catalog identities, independent from `remarkable-uuid`. No title-based matching/merging.
 - `cover`: local wikilink; `cover-source`, `cover-url`, `cover-edition` and the per-field provenance describe the chosen image.
 
-An already-added catalog identity cannot be silently added again. Distinct editions are not merged by title. Native reMarkable multi-copy handling is not implemented in this release and must treat device UUIDs independently.
+An already-added catalog identity cannot be silently added again. Distinct editions are not merged by title. Native reMarkable cards are matched independently by device UUID; catalog enrichment does not merge them by title.
 
 Preview captures current values. Applying checks all selected fields and provenance before mutating any frontmatter keys. A concurrent edit aborts the update and asks for a fresh review. Body text, status/rating/liked, links, lists, unknown properties and source position values are untouched by metadata enrichment. `fileManager.processFrontMatter` is the write boundary. A downloaded image can remain unreferenced after a conflict; retaining it is deliberate, because attachment deletion is not part of enrichment.
 
@@ -33,7 +33,7 @@ Preview captures current values. Applying checks all selected fields and provena
 
 The detail screen's **My notes** renders the body of the book's ordinary Markdown note using Obsidian's Markdown renderer. **Annotations** renders the separately linked `remarkable-annotations` note. Rendering components are unloaded on navigation/refresh; neither section rewrites its note. Open note and Open annotations remain available.
 
-This is display of existing linked annotation notes. It does not yet import highlights or ink from reMarkable. Native token authentication, cloud catalog/progress/annotation transport, ink parsing and migration remain separate upcoming work.
+Native Cloud import also creates linked annotation notes for supported highlights, typed text and local SVG handwriting. See REMARKABLE.md for transport and format limits.
 
 ## Verification commands
 
@@ -52,3 +52,39 @@ The live-provider scripts create/modify only synthetic test cards and request on
 ## 0.3.0 picker presentation
 
 The picker now follows Reel’s suggestion rows and cover/title preview header, with arrow-key result navigation and debounced search. Open Library work results may carry a representative thumbnail for browsing only; exact edition selection is still explicit and original-work fallback still supplies no edition cover to apply. Personal notes/annotations appear behind content tabs in the Reel-derived detail composition. Data ownership and conflict checks above are unchanged.
+
+## Batch missing covers (0.6.0)
+
+**Find covers** in the toolbar or command palette opens a queue of cards without any existing cover property. **Search next 10** and **Search all** perform paced catalog requests; **Stop** prevents further requests after an in-flight request finishes. Per-card failures can be retried. Closing stops subsequent searches. Reopening retains the in-memory queue until plugin unload/restart.
+
+Since 0.6.1, owner-authorized strong matches save automatically during search through the same guarded repository. Uncertain proposals start unchecked. **Apply selected** remains available for explicitly selected uncertain editions. Each row offers **Review** through the existing edition picker. Missing author/language, partial title matches, multiple plausible editions or further edition pages require review. Known conflicting authors, languages, series volumes and audio formats are rejected. Open Library work thumbnails are never applied as edition covers. Search examines up to three plausible hits and the first 20 editions per work; it is deliberately bounded, not exhaustive.
+
+Default application changes only the cover and its provenance. **Also fill missing metadata (keep existing values)** is optional and off by default. Existing values, manual status/rating, source progress, unknown properties, note bodies and catalog edition identity remain protected. Repository conflict checks reject concurrent edits, including a cover added after the preview. Cover image bytes are signature/size validated and stored locally through the existing repository. A failed transaction may leave an unreferenced image; no attachment cleanup occurs.
+
+Source refresh does not automatically select catalog editions. Sparse source filenames may produce no reliable proposal; use Review to edit the query or provider. This queue is independent of reMarkable file transport and never requests book payloads.
+
+## 0.7.0 — saved editions, titles, filenames and descriptions
+
+**Fill details** in the toolbar (command: Fill missing book details) previews missing fields across the existing library, including books that already have covers. Uses a saved bibliographic edition first; a cover edition is only a fallback when no bibliographic edition identity exists and its provider/ID/provenance agree. Missing/ambiguous identities need Review; no title-based merging. Apply updates writes only reviewed empty fields and eligible managed titles. Covers are not redownloaded or replaced. Requests are paced; per-book failures remain retryable. Closing stops subsequent requests and retains proposals until plugin unload/restart.
+
+Titles matching `folio-managed-title` or the original `remarkable-name` can be replaced with a chosen catalog title. Manually changed titles are preserved. New cards record `folio-managed-title` and `folio-managed-filename`. Filenames use `Title (year) — Author.md`, omit unknown year/author, sanitize invalid characters and bound UTF-8 length. Collisions receive a short identity suffix; copies are not merged. Only unchanged managed filenames or exact legacy `reMarkable UUID.md` source names are eligible for automatic rename. Supported Obsidian fileManager rename preserves links. A manually renamed file is not reclaimed. The Update Folio-managed book filenames command also handles source-only cards.
+
+`description` is ordinary frontmatter text with per-field catalog provenance. Provider HTML is converted to plain text without loading resources; existing descriptions stay protected. Long descriptions appear as four lines with Read more/Read less. Verified catalog page URLs appear as clickable View on Litres / View on Open Library links, with separate description/cover links where sources differ. See PROVIDERS.md for researched future providers.
+
+## Unified library update (2026-12-03)
+
+The library toolbar now exposes one **Update library** action for covers and metadata. It includes All books / Without covers / Missing details / Needs review filters, scoped Update next 10 / Update all, automatic confident updates, and explicit Review/Apply selected for uncertainty. Legacy cover/detail command IDs redirect to the same window. Per-book Change cover remains a deliberate replacement action.
+
+The list is reconciled with current book notes on opening and on metadata/file changes. Queue identity uses the stable vault file object, with unique source UUID recovery after an external rename/cache rebuild. Titles and catalog IDs are never used to merge local notes; duplicate source UUIDs remain distinct. Pending proposals survive close/reopen and renaming. Source rebinding invalidates the previous document's proposal. The queue remains session-only.
+
+Without covers checks whether the referenced local supported image exists and is nonempty, independently of previous Applied status. Broken/unsupported cover properties remain protected against automatic replacement and are offered for Review. Missing details means missing author, publication value or synopsis; optional series/volume do not make a standalone book incomplete. These are view filters, not claims that a provider can supply every missing fact.
+
+Saved bibliographic edition identity takes precedence over a potentially different cover edition. Known editions fill missing fields without downloading/replacing an existing cover. Confident new matches can save cover plus missing fields in one guarded repository transaction. Unknown bindings and malformed/mismatched identities require Review. No reMarkable transport, note-body, token or property-storage architecture changes are included.
+
+## English search and canonical genres; Litres text records (2026-12-03)
+
+Open Library retries an unmatched English title query without a leading The/A/An, merges by provider identity and promotes matching titles. This is query normalization only: it does not rewrite note titles or weaken edition/author matching. Verified public example: The Last Argument of Kings otherwise misses canonical Last Argument of Kings (OL8400952W).
+
+Open Library works may now contain `genres: ["/tags/OL169T"]`. The adapter reads these public JSON tag records, verifies exact identity/type and `tag_type: genre`, and forwards canonical labels into edition metadata with work-level provenance. Existing genre values remain protected. Optional tag failures use a small explicit subjects/synonym vocabulary; people/places/themes are not copied as genres. No arbitrary tag URL, book file or reading endpoint is requested. A real OL48141312M → OL8400952W → OL169T metadata-chain check produced Fantasy and a synopsis.
+
+Litres Flight record parsing now handles anonymous hint records and UTF-8 byte-counted T text blocks with no newline before the next record. Named fields are read from parsed models, never synopsis text that merely resembles JSON. This fixes actual public edition 118971 (Власть несбывшегося); identity, authors and synopsis were validated on its downloaded public catalog page. Missing/unreadable edition data now has a distinct message from a real ID mismatch. The parser still evaluates no provider JavaScript.

@@ -1,12 +1,12 @@
 {
   "name": "obsidian-folio",
-  "version": "0.5.4",
+  "version": "0.8.0",
   "private": true,
   "license": "MIT",
   "scripts": {
     "build": "python3 scripts/adapt-styles.py && tsc --noEmit && node esbuild.config.mjs production",
     "typecheck": "tsc --noEmit",
-    "test": "npm run test:library && npm run test:metadata && npm run test:upstream-ui && npm run test:remarkable && npm run test:annotations && npm run test:parser && npm run test:schedule && npm run test:status",
+    "test": "npm run test:library && npm run test:metadata && npm run test:upstream-ui && npm run test:remarkable && npm run test:annotations && npm run test:parser && npm run test:schedule && npm run test:status && npm run test:batch-covers && npm run test:batch-cover-events && npm run test:naming",
     "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\" \"scripts/*.mjs\"",
     "test:obsidian": "node scripts/verify-obsidian.mjs",
     "prepare:test-vault": "npm run build && node scripts/prepare-test-vault.mjs",
@@ -20,7 +20,10 @@
     "test:annotations": "esbuild tests/annotations.test.ts --bundle --platform=node --alias:obsidian=./tests/annotation-obsidian-stub.ts --outfile=/tmp/folio-annotations-test.cjs && node /tmp/folio-annotations-test.cjs",
     "test:parser": "node scripts/test-parser.mjs",
     "test:schedule": "esbuild tests/schedule.test.ts --bundle --platform=node --outfile=/tmp/folio-schedule-test.cjs && node /tmp/folio-schedule-test.cjs",
-    "test:status": "esbuild tests/status.test.ts --bundle --platform=node --outfile=/tmp/folio-status-test.cjs && node /tmp/folio-status-test.cjs"
+    "test:status": "esbuild tests/status.test.ts --bundle --platform=node --outfile=/tmp/folio-status-test.cjs && node /tmp/folio-status-test.cjs",
+    "test:batch-covers": "esbuild tests/batch-covers.test.ts --bundle --platform=node --outfile=/tmp/folio-batch-covers-test.cjs && node /tmp/folio-batch-covers-test.cjs",
+    "test:batch-cover-events": "esbuild tests/batch-cover-events.test.ts --bundle --platform=node --alias:obsidian=./tests/batch-modal-stub.ts --outfile=/tmp/folio-batch-cover-events.cjs && node /tmp/folio-batch-cover-events.cjs",
+    "test:naming": "esbuild tests/naming-enrichment.test.ts --bundle --platform=node --outfile=/tmp/folio-naming-tests.cjs && node /tmp/folio-naming-tests.cjs"
   },
   "devDependencies": {
     "@types/node": "^20.11.30",

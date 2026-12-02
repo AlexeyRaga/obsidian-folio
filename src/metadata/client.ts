@@ -1,6 +1,7 @@
 import { requestUrl } from "obsidian";
 import {
   Candidate,
+  genres,
   Provider,
   object,
   parseOpenSearch,
@@ -21,7 +22,7 @@ export function permittedCatalogURL(raw: string): boolean {
   if (u.protocol !== "https:" || u.username || u.password || u.port)
     return false;
   if (u.hostname === "openlibrary.org")
-    return /^\/(search\.json|(?:works\/OL\d+W(?:\/editions)?|books\/OL\d+M)\.json)$/.test(
+    return /^\/(search\.json|(?:works\/OL\d+W(?:\/editions)?|books\/OL\d+M|authors\/OL\d+A|tags\/OL\d+T)\.json)$/.test(
       u.pathname,
     );
   if (u.hostname === "www.litres.ru")
@@ -59,6 +60,7 @@ export function imageExtension(data: ArrayBuffer): "jpg" | "png" | "webp" {
   throw new Error("The catalog did not return a supported cover image.");
 }
 export class CatalogClient {
+  private genreCache = new Map<string, string>();
   private coverCache = new Map<string, { data: ArrayBuffer; ext: string }>();
   constructor(
     private transport: Transport = async (url) =>
@@ -68,8 +70,10 @@ export class CatalogClient {
         headers: { Accept: "application/json, text/html;q=0.9, image/*;q=0.8" },
       }),
     private timeoutMs = 20000,
+    private beforeRequest: () => Promise<void> = async () => {},
   ) {}
   private async request(url: string): Promise<Response> {
+    await this.beforeRequest();
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       return await Promise.race([
@@ -120,10 +124,40 @@ export class CatalogClient {
       fields: "key,title,author_name,first_publish_year,cover_i",
       ...(/^\d{9}[\dX]$|^\d{13}$/.test(isbn) ? { isbn } : { q }),
     });
-    return parseOpenSearch(
+    const first = parseOpenSearch(
       JSON.parse(
         await this.get(`https://openlibrary.org/search.json?${params}`),
       ),
+    );
+    const titleKey = (value: string) =>
+      value
+        .normalize("NFKC")
+        .toLowerCase()
+        .replace(/^(?:the|an|a)\s+/i, "")
+        .replace(/[^\p{L}\p{N}]+/gu, " ")
+        .trim();
+    const withoutArticle = q.replace(/^(?:the|an|a)\s+/i, "");
+    let results = first;
+    if (
+      withoutArticle !== q &&
+      !first.some((c) => titleKey(c.title) === titleKey(q))
+    ) {
+      const retry = new URLSearchParams(params);
+      retry.delete("isbn");
+      retry.set("q", withoutArticle);
+      const extra = parseOpenSearch(
+        JSON.parse(
+          await this.get(`https://openlibrary.org/search.json?${retry}`),
+        ),
+      );
+      results = [
+        ...new Map([...first, ...extra].map((c) => [c.id, c])).values(),
+      ];
+    }
+    return results.sort(
+      (a, b) =>
+        Number(titleKey(b.title) === titleKey(q)) -
+        Number(titleKey(a.title) === titleKey(q)),
     );
   }
   async editions(
@@ -156,20 +190,117 @@ export class CatalogClient {
           : undefined,
     };
   }
+  private async workGenres(work: Record<string, unknown>): Promise<string[]> {
+    const labels: string[] = [];
+    const keys = Array.isArray(work.genres)
+      ? work.genres
+          .filter(
+            (key): key is string =>
+              typeof key === "string" && /^\/tags\/OL\d+T$/.test(key),
+          )
+          .slice(0, 12)
+      : [];
+    for (const key of [...new Set(keys)]) {
+      let name = this.genreCache.get(key);
+      if (!name) {
+        try {
+          const tag = object(
+            JSON.parse(await this.get(`https://openlibrary.org${key}.json`)),
+          );
+          if (
+            tag.key !== key ||
+            object(tag.type).key !== "/type/tag" ||
+            tag.tag_type !== "genre" ||
+            typeof tag.name !== "string" ||
+            !tag.name.trim() ||
+            tag.name.length > 120
+          )
+            continue;
+          name = tag.name.trim();
+          if (this.genreCache.size >= 128)
+            this.genreCache.delete(this.genreCache.keys().next().value!);
+          this.genreCache.set(key, name);
+        } catch (error) {
+          if (error instanceof Error && error.message.includes("rate limit"))
+            break;
+          continue;
+        } // Optional labels never discard otherwise valid bibliographic metadata.
+      }
+      labels.push(name);
+    }
+    return labels.length ? [...new Set(labels)] : genres(work.subjects);
+  }
   async details(c: Candidate): Promise<Candidate> {
     if (c.provider === "litres")
       return parseLitresDetail(await this.get(c.url), c);
-    if (c.scope === "work")
-      return parseOpenWork(
+    if (c.scope === "work") {
+      const raw = object(
         JSON.parse(
           await this.get(`https://openlibrary.org/works/${c.id}.json`),
         ),
-        c,
       );
-    return parseOpenEdition(
+      const parsed = parseOpenWork(raw, c);
+      const labels = await this.workGenres(raw);
+      if (labels.length) parsed.fields.genre = labels;
+      return parsed;
+    }
+    const raw = object(
       JSON.parse(await this.get(`https://openlibrary.org/books/${c.id}.json`)),
-      c,
     );
+    if (raw.key !== `/books/${c.id}`)
+      throw new Error("Edition identity changed.");
+    let context = c,
+      work: Record<string, unknown> | undefined;
+    if (Array.isArray(raw.works) && raw.works.length === 1) {
+      const key = object(raw.works[0]).key;
+      if (typeof key === "string" && /^\/works\/OL\d+W$/.test(key)) {
+        if (c.workId && key !== `/works/${c.workId}`)
+          throw new Error("Edition belongs to a different work.");
+        work = object(
+          JSON.parse(await this.get(`https://openlibrary.org${key}.json`)),
+        );
+        if (work.key !== key) throw new Error("Work identity changed.");
+        const fields = {
+          ...c.fields,
+          genre: await this.workGenres(work),
+          "metadata-genre-url": `https://openlibrary.org${key}`,
+          "metadata-genre-id": key.slice("/works/".length),
+        };
+        if (!raw.description)
+          Object.assign(fields, {
+            description: work.description,
+            "metadata-description-url": `https://openlibrary.org${key}`,
+            "metadata-description-id": key.slice("/works/".length),
+          });
+        context = { ...c, workId: key.slice("/works/".length), fields };
+      }
+    }
+    if (!c.authors.length) {
+      let refs = Array.isArray(raw.authors)
+        ? raw.authors.map((v) => object(v).key)
+        : [];
+      if (!refs.length && work)
+        refs = Array.isArray(work.authors)
+          ? work.authors.map((v) => object(object(v).author).key)
+          : [];
+      if (refs.length > 12)
+        throw new Error(
+          "Too many catalog author references. Review this edition.",
+        );
+      const authors: string[] = [];
+      for (const key of [...new Set(refs)]) {
+        if (typeof key !== "string" || !/^\/authors\/OL\d+A$/.test(key))
+          continue;
+        const author = object(
+          JSON.parse(await this.get(`https://openlibrary.org${key}.json`)),
+        );
+        if (author.key !== key) throw new Error("Author identity changed.");
+        if (typeof author.name === "string" && author.name.trim())
+          authors.push(author.name);
+      }
+      context = { ...context, authors };
+    }
+    return parseOpenEdition(raw, context);
   }
   async cover(url: string): Promise<{ data: ArrayBuffer; ext: string }> {
     if (!permittedCoverURL(url))

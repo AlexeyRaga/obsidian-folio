@@ -1,5 +1,6 @@
 import { App, normalizePath, TFile } from "obsidian";
 import { Properties } from "../books";
+import { bookPath } from "../book-names";
 import { Catalog } from "./cloud";
 import { readingStatusPatch } from "./status";
 import { selectBooks, sourceProperties } from "./model";
@@ -109,11 +110,6 @@ export class SourceRepository {
             this.applied.set(book.item.id, matches[0]);
             report[changed ? "updated" : "unchanged"]++;
           } else {
-            const path = `${folder}/reMarkable ${book.item.id}.md`;
-            if (this.app.vault.getAbstractFileByPath(path)) {
-              report.conflicts++;
-              continue;
-            }
             for (const part of folder
               .split("/")
               .map((_, i, parts) => parts.slice(0, i + 1).join("/")))
@@ -128,10 +124,17 @@ export class SourceRepository {
               status: "To read",
               "status-source": "default",
               title,
+              "folio-managed-title": title,
               ...values,
               "remarkable-position-stale": !book.position,
             };
             Object.assign(p, readingStatusPatch(p, book.position));
+            const path = bookPath(
+              folder,
+              p,
+              (path) => !!this.app.vault.getAbstractFileByPath(path),
+            );
+            p["folio-managed-filename"] = path.split("/").pop();
             const frontmatter = Object.entries(p)
               .filter(([, v]) => v !== undefined)
               .map(([k, v]) => `${k}: ${JSON.stringify(v)}`)

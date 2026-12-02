@@ -41,10 +41,64 @@ const html =
       (v) => `<script type="application/ld+json">${JSON.stringify(v)}</script>`,
     )
     .join("");
+test("Litres resolves observed Flight record paths without executing scripts", () => {
+  const source =
+    "0:" +
+    JSON.stringify({ initialArt: "$6e:1:props:coverSlot:0:props:art" }) +
+    "\n6e:" +
+    JSON.stringify([
+      null,
+      [
+        "$",
+        "component",
+        null,
+        { coverSlot: [["$", "cover", null, { art: detail.initialArt }]] },
+      ],
+    ]) +
+    "\n";
+  assert.deepEqual(namedJSON(source, "initialArt"), detail.initialArt);
+  assert.equal(
+    namedJSON('0:{"initialArt":"$0:initialArt"}\n', "initialArt"),
+    undefined,
+  );
+  assert.equal(
+    namedJSON('0:{"initialArt":"$1:__proto__"}\n1:{}\n', "initialArt"),
+    undefined,
+  );
+});
 const ru = parseLitresDetail(
   html,
   litresSearch.find((c) => c.id === "119466")!,
 );
+test("Byte-counted Flight text cannot hide the next record or inject fake records", () => {
+  const prose =
+    'Русский текст\n6e:{"id":"wrong"}\n"initialArt":{"id":"wrong"}\n';
+  const prefix =
+    ':HL["https://example.test/style.css"]\n0:' +
+    JSON.stringify({ initialArt: "$6e" }) +
+    "\n6d:T";
+  const source =
+    prefix +
+    new TextEncoder().encode(prose).length.toString(16) +
+    "," +
+    prose +
+    "6e:" +
+    JSON.stringify(detail.initialArt) +
+    "\n";
+  assert.deepEqual(namedJSON(source, "initialArt"), detail.initialArt);
+  const textFirst =
+    "6d:T" +
+    new TextEncoder().encode(prose).length.toString(16) +
+    "," +
+    prose +
+    "0:" +
+    JSON.stringify({ initialArt: "$6e" }) +
+    "\n6e:" +
+    JSON.stringify(detail.initialArt) +
+    "\n";
+  assert.deepEqual(namedJSON(textFirst, "initialArt"), detail.initialArt);
+  assert.equal(namedJSON(prefix + "ffffff," + prose, "initialArt"), undefined);
+});
 test("Real English work and edition keep separate identities", () => {
   assert.equal(work.id, "OL66554W");
   assert.equal(edition.id, "OL50444320M");
@@ -177,6 +231,18 @@ test("RSC parsing concatenates split JSON without executing scripts", () => {
   assert.deepEqual(namedJSON(h, "searchData"), { data: [] });
   assert.throws(() => parseLitresSearch("<html>Changed page</html>"));
 });
+test("Flight strings containing bracket-parenthesis terminators remain JSON data", () => {
+  const art = {
+    ...object(detail.initialArt),
+    html_annotation: 'A literal ]) and escaped "quote" in public prose.',
+  };
+  const parsed = parseLitresDetail(
+    flight({ initialArt: art }),
+    litresSearch[0],
+  );
+  assert.equal(parsed.id, litresSearch[0].id);
+  assert.equal(parsed.fields.description, art.html_annotation);
+});
 test("Catalog transport allowlist excludes full books and credentials", () => {
   for (const u of [
     "https://www.litres.ru/book/a/b-1/chitat-onlayn/",
@@ -246,6 +312,191 @@ test("A representative work search thumbnail never becomes an edition cover", ()
   assert.deepEqual(metadata.coverUrls, []);
 });
 async function asyncTests() {
+  const searchCalls: string[] = [];
+  const articleClient = new CatalogClient(async (url) => {
+    searchCalls.push(url);
+    const stripped =
+      new URL(url).searchParams.get("q") === "Last Argument of Kings";
+    return {
+      status: 200,
+      text: JSON.stringify({
+        docs: stripped
+          ? [
+              {
+                key: "/works/OL8400952W",
+                title: "Last Argument of Kings",
+                author_name: ["Joe Abercrombie"],
+                cover_i: 6901175,
+              },
+              {
+                key: "/works/OL19917208W",
+                title: "First Law Trilogy Boxed Set",
+              },
+            ]
+          : [
+              {
+                key: "/works/OL19917208W",
+                title: "First Law Trilogy Boxed Set",
+              },
+            ],
+      }),
+      arrayBuffer: new ArrayBuffer(0),
+      headers: {},
+    };
+  });
+  const foundArticle = await articleClient.search(
+    "openlibrary",
+    "The Last Argument of Kings",
+  );
+  assert.equal(searchCalls.length, 2);
+  assert.equal(foundArticle[0].id, "OL8400952W");
+  assert.equal(foundArticle.filter((c) => c.id === "OL19917208W").length, 1);
+  count++;
+  console.log(
+    "PASS English article fallback finds Last Argument of Kings and deduplicates by identity",
+  );
+  searchCalls.length = 0;
+  await articleClient.search("openlibrary", "Last Argument of Kings");
+  assert.equal(searchCalls.length, 1);
+  count++;
+  console.log(
+    "PASS Queries without an initial article do not trigger extra searches",
+  );
+  const genreCalls: string[] = [];
+  const genreTransport =
+    (wrongType = false) =>
+    async (url: string) => {
+      genreCalls.push(url);
+      const data = url.includes("/books/")
+        ? {
+            key: "/books/OL1M",
+            title: "Last Argument of Kings",
+            description: "Edition synopsis",
+            works: [{ key: "/works/OL8400952W" }],
+          }
+        : url.includes("/works/")
+          ? {
+              ...object(fixture("openlibrary-genre-work")),
+              genres: ["/tags/OL169T", "https://evil.test/tag"],
+            }
+          : {
+              ...object(fixture("openlibrary-genre-tag")),
+              name: wrongType ? "Character" : "Fantasy",
+              tag_type: wrongType ? "person" : "genre",
+            };
+      return {
+        status: 200,
+        text: JSON.stringify(data),
+        arrayBuffer: new ArrayBuffer(0),
+        headers: {},
+      };
+    };
+  const genreClient = new CatalogClient(genreTransport());
+  const exactGenreEdition = await genreClient.details({
+    ...edition,
+    id: "OL1M",
+    workId: undefined,
+    authors: ["Joe Abercrombie"],
+    fields: {},
+  });
+  assert.deepEqual(exactGenreEdition.fields.genre, ["Fantasy"]);
+  assert.equal(genreCalls.length, 3);
+  assert.ok(genreCalls.every(permittedCatalogURL));
+  const genreProperties: Record<string, unknown> = {};
+  applyMetadata(
+    genreProperties,
+    previewMetadata(genreProperties, exactGenreEdition),
+    exactGenreEdition,
+    undefined,
+  );
+  assert.equal(
+    object(object(genreProperties["metadata-field-sources"]).genre).scope,
+    "work",
+  );
+  assert.equal(
+    object(object(genreProperties["metadata-field-sources"]).genre).id,
+    "OL8400952W",
+  );
+  count++;
+  console.log(
+    "PASS Canonical genre tags reach edition metadata with work-level attribution",
+  );
+  const wrongTagClient = new CatalogClient(genreTransport(true));
+  const fallbackGenreEdition = await wrongTagClient.details({
+    ...edition,
+    id: "OL1M",
+    workId: undefined,
+    authors: ["Joe Abercrombie"],
+    fields: {},
+  });
+  assert.deepEqual(fallbackGenreEdition.fields.genre, ["Fantasy", "Fiction"]);
+  count++;
+  console.log(
+    "PASS Non-genre tags and arbitrary subjects are excluded; known subject synonyms remain usable",
+  );
+  const editionRequests: string[] = [];
+  const exactClient = new CatalogClient(async (url) => {
+    editionRequests.push(url);
+    const value = url.includes("/books/")
+      ? {
+          key: "/books/OL7353617M",
+          title: "Fantastic Mr. Fox",
+          authors: [{ key: "/authors/OL34184A" }],
+          works: [{ key: "/works/OL45804W" }],
+          publish_date: "1988",
+        }
+      : url.includes("/works/")
+        ? {
+            key: "/works/OL45804W",
+            description: { value: "A public work synopsis." },
+          }
+        : { key: "/authors/OL34184A", name: "Roald Dahl" };
+    return {
+      status: 200,
+      text: JSON.stringify(value),
+      arrayBuffer: new ArrayBuffer(0),
+      headers: {},
+    };
+  });
+  const knownEdition = {
+    ...edition,
+    id: "OL7353617M",
+    workId: undefined,
+    authors: [],
+    fields: {},
+  };
+  const enriched = await exactClient.details(knownEdition);
+  assert.deepEqual(enriched.fields.author, ["Roald Dahl"]);
+  assert.equal(enriched.fields.description, "A public work synopsis.");
+  assert.ok(editionRequests.every(permittedCatalogURL));
+  count++;
+  console.log(
+    "PASS Exact edition author references and work synopsis are fetched as metadata only",
+  );
+  const wrongAuthor = new CatalogClient(async (url) => ({
+    status: 200,
+    text: JSON.stringify(
+      url.includes("/books/")
+        ? {
+            key: "/books/OL7353617M",
+            title: "Book",
+            description: "Synopsis",
+            authors: [{ key: "/authors/OL34184A" }],
+          }
+        : { key: "/authors/OL999A", name: "Wrong" },
+    ),
+    arrayBuffer: new ArrayBuffer(0),
+    headers: {},
+  }));
+  await assert.rejects(
+    () => wrongAuthor.details(knownEdition),
+    /Author identity changed/,
+  );
+  count++;
+  console.log(
+    "PASS A mismatched author response cannot fill bibliographic metadata",
+  );
+
   let requested = "";
   const client = new CatalogClient(async (url) => {
     requested = url;

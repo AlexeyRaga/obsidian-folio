@@ -28,6 +28,9 @@ import {
 import { renderStars } from "./ui/stars";
 import { CatalogClient } from "./metadata/client";
 import { MetadataRepository } from "./metadata/repository";
+import { catalogLinks } from "./metadata/enrichment";
+import { renameManagedBook } from "./book-names";
+import { BatchCoversModal } from "./ui/batch-covers";
 import { CatalogModal } from "./ui/catalog";
 import { suggestions } from "./util/suggest";
 import { measure, stampWidth } from "./util/panewidth";
@@ -47,22 +50,60 @@ interface Settings {
 }
 export default class FolioPlugin extends Plugin {
   private dialogs = new Set<CatalogModal>();
+  private coverBatch?: BatchCoversModal;
+  async organizeFilenames(): Promise<{ renamed: number; failed: number }> {
+    const report = { renamed: 0, failed: 0 };
+    for (const book of this.books()) {
+      const file = this.app.vault.getAbstractFileByPath(book.path);
+      if (!(file instanceof TFile)) continue;
+      try {
+        if (await renameManagedBook(this.app, file, book.properties))
+          report.renamed++;
+      } catch {
+        report.failed++;
+      }
+    }
+    return report;
+  }
+  fillDetails(): void {
+    this.batchCovers();
+  }
+  batchCovers(): void {
+    if (this.coverBatch) {
+      this.coverBatch.open();
+      return;
+    }
+    this.coverBatch = new BatchCoversModal(
+      this.app,
+      this.books(),
+      this.catalog,
+      this.metadata,
+      () => this.books(),
+      (book, done) => this.catalogDialog(book, false, done),
+      () => {},
+    );
+    this.coverBatch.open();
+  }
   onunload(): void {
     this.remarkable?.dispose();
+    this.coverBatch?.close();
     for (const modal of this.dialogs) modal.close();
     this.dialogs.clear();
   }
   catalog = new CatalogClient();
   metadata!: MetadataRepository;
   remarkable!: RemarkableIntegration;
-  catalogDialog(existing?: Book, coverOnly = false): void {
+  catalogDialog(existing?: Book, coverOnly = false, closed?: () => void): void {
     const modal: CatalogModal = new CatalogModal(
       this.app,
       this.catalog,
       this.metadata,
       existing,
       coverOnly,
-      () => this.dialogs.delete(modal),
+      () => {
+        this.dialogs.delete(modal);
+        closed?.();
+      },
     );
     this.dialogs.add(modal);
     modal.open();
@@ -163,6 +204,32 @@ export default class FolioPlugin extends Plugin {
       id: "add-book",
       name: "Add book",
       callback: () => this.catalogDialog(),
+    });
+    this.addCommand({
+      id: "update-library",
+      name: "Update library",
+      callback: () => this.batchCovers(),
+    });
+    this.addCommand({
+      id: "find-covers",
+      name: "Find missing covers",
+      callback: () => this.batchCovers(),
+    });
+    this.addCommand({
+      id: "organize-book-filenames",
+      name: "Update Folio-managed book filenames",
+      callback: () =>
+        void this.organizeFilenames().then(
+          (r) =>
+            new Notice(
+              `Folio filenames: ${r.renamed} renamed, ${r.failed} failed.`,
+            ),
+        ),
+    });
+    this.addCommand({
+      id: "fill-book-details",
+      name: "Fill missing book details",
+      callback: () => this.fillDetails(),
     });
     this.addSettingTab(new FolioSettings(this.app, this));
   }
@@ -776,6 +843,9 @@ class FolioView extends ItemView {
     like.className = "folio-chip folio-liked-filter";
     like.setAttr("aria-pressed", String(this.query.liked));
     like.toggleClass("is-active", this.query.liked);
+    this.iconButton(bar, "Update library", "refresh-cw", () =>
+      this.plugin.batchCovers(),
+    ).className = "folio-chip folio-update-library";
     for (const key of ["statuses", "genres", "lists"] as const)
       for (const value of this.query[key]) {
         const chip = bar.createEl("button", {
@@ -997,7 +1067,16 @@ class FolioView extends ItemView {
     );
     const page = root.createDiv({ cls: "folio-detail-page" });
     const hero = page.createDiv({ cls: "folio-hero" });
-    this.plugin.cover(hero.createDiv({ cls: "folio-hero-poster" }), b);
+    const poster = hero.createDiv({ cls: "folio-hero-poster" });
+    this.plugin.cover(poster, b);
+    const artwork = poster.querySelector("img");
+    if (artwork) {
+      hero.addClass("has-cover");
+      hero.style.setProperty(
+        "--folio-book-art",
+        `url(${JSON.stringify(artwork.src)})`,
+      );
+    }
     const body = hero.createDiv({ cls: "folio-hero-body" });
     const title = body.createDiv({ cls: "folio-hero-title" });
     title.createSpan({ text: b.title });
@@ -1031,8 +1110,36 @@ class FolioView extends ItemView {
     if (b.liked) facts.createSpan({ text: "♥ Liked" });
     const overview =
       text(b.properties.description) || text(b.properties.overview);
-    if (overview)
-      body.createDiv({ cls: "folio-hero-overview", text: overview });
+    if (overview) {
+      const synopsis = body.createDiv({
+        cls: "folio-hero-overview",
+        text: overview,
+      });
+      if (overview.length > 450) {
+        synopsis.addClass("is-collapsed");
+        const expand = body.createEl("button", {
+          cls: "folio-synopsis-toggle",
+          text: "Read more",
+          attr: { "aria-expanded": "false" },
+        });
+        expand.onclick = () => {
+          const collapsed = synopsis.hasClass("is-collapsed");
+          synopsis.toggleClass("is-collapsed", !collapsed);
+          expand.setText(collapsed ? "Read less" : "Read more");
+          expand.setAttr("aria-expanded", String(collapsed));
+        };
+      }
+    }
+    const links = catalogLinks(b.properties);
+    if (links.length) {
+      const sources = body.createDiv({ cls: "folio-hero-sources" });
+      for (const link of links)
+        sources.createEl("a", {
+          text: link.label,
+          href: link.url,
+          attr: { target: "_blank", rel: "noopener noreferrer" },
+        });
+    }
     const cols = page.createDiv({ cls: "folio-detail-cols" });
     const side = cols.createDiv({ cls: "folio-detail-side" });
     const main = cols.createDiv({ cls: "folio-detail-main" });
@@ -1147,7 +1254,7 @@ class FolioView extends ItemView {
       }
       box.createDiv({
         cls: "folio-hint",
-        text: "A saved position, not a reading session. You can change the status at any time.",
+        text: "Last synced position from reMarkable.",
       });
     }
     const facets = main.createDiv({ cls: "folio-facets" });

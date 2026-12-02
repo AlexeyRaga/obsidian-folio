@@ -1,0 +1,25 @@
+{
+  "offlineChecks": 201,
+  "typecheck": true,
+  "build": true,
+  "nativeLibraryUpdate": {
+    "version": "0.8.0",
+    "books": 163,
+    "queue": 163,
+    "withoutCovers": 16,
+    "visibleRows": 10,
+    "filterMatchesDOM": true,
+    "incorrectEmptyState": false
+  },
+  "nativeLitres118971": {
+    "identityValidated": true,
+    "hasAuthors": true,
+    "hasDescription": true
+  },
+  "nativeOpenLibrary": {
+    "articleFallbackFindsBookFirst": true,
+    "editionIdentityValidated": true,
+    "canonicalFantasyGenre": true,
+    "synopsis": true
+  }
+}

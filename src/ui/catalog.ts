@@ -1,16 +1,12 @@
 import { App, Modal, Notice, TFile, setIcon } from "obsidian";
 import { Book, Properties } from "../books";
-import {
-  Candidate,
-  Change,
-  isAudio,
-  previewMetadata,
-  Provider,
-} from "../metadata/catalog";
+import { Candidate, Change, isAudio, Provider } from "../metadata/catalog";
 import { CatalogClient } from "../metadata/client";
+import { enrichmentChanges } from "../metadata/enrichment";
 import { MetadataRepository } from "../metadata/repository";
 const labels: Record<string, string> = {
   title: "Title",
+  description: "Description",
   author: "Authors",
   genre: "Genres",
   published: "Edition publication date",
@@ -112,7 +108,7 @@ export class CatalogModal extends Modal {
           if (p.textContent === "Searching…")
             p.textContent = "No results loaded.";
         this.contentEl.querySelector(".folio-catalog-error")?.remove();
-        this.contentEl.createEl("p", {
+        const error = this.contentEl.createEl("p", {
           cls: "folio-catalog-error",
           text:
             e instanceof Error
@@ -120,6 +116,8 @@ export class CatalogModal extends Modal {
               : "Catalog request failed. Please try again.",
           attr: { role: "alert" },
         });
+        this.contentEl.querySelector(".folio-catalog-results")?.before(error);
+        error.scrollIntoView({ block: "nearest" });
       }
     } finally {
       button.disabled = false;
@@ -292,6 +290,7 @@ export class CatalogModal extends Modal {
       choose,
     );
     pick.addClass("folio-catalog-pick", "folio-btn");
+    if (c.scope === "edition") pick.onclick = () => this.choose(c, pick);
     if (
       isAudio(c.format) ||
       /audiobook|audio[ -]?cd|audio cassette|\[sound recording\]/i.test(c.title)
@@ -302,7 +301,7 @@ export class CatalogModal extends Modal {
       });
     }
   }
-  private choose(c: Candidate): void {
+  private choose(c: Candidate, button?: HTMLButtonElement): void {
     if (c.scope === "work") {
       this.editionsScreen(c);
       return;
@@ -313,11 +312,15 @@ export class CatalogModal extends Modal {
       text: "Loading edition…",
       attr: { role: "status" },
     });
-    const trigger = document.createElement("button");
+    const trigger = button ?? document.createElement("button");
+    if (trigger.disabled) return;
+    if (button) button.setText("Loading…");
     void this.run(trigger, async () => {
       const rev = this.revision;
       const detail = await this.client.details(c);
       if (this.alive && rev === this.revision) this.preview(detail);
+    }).finally(() => {
+      if (button) button.setText("Review");
     });
   }
   private editionsScreen(work: Candidate): void {
@@ -408,7 +411,7 @@ export class CatalogModal extends Modal {
     });
     const changes: Change[] = this.coverOnly
       ? []
-      : previewMetadata(this.snapshot, c);
+      : enrichmentChanges(this.snapshot, c);
     const table = root.createEl("table", { cls: "folio-metadata-preview" });
     const header = table.createEl("tr");
     for (const label of ["Use", "Field", "Current", "Proposed"])

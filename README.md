@@ -2,7 +2,7 @@
 
 An independent Obsidian book-library plugin adapted from Reel 0.9.69. It uses Reel’s sidebar, compact toolbar, cover/dense/list modes and detail composition. It provides a cover grid, book details, explicit reading status, half-star ratings, liked/filter/sort controls and visible Open note navigation. Ordinary Markdown frontmatter is authoritative.
 
-Open Library and Litres search, Add book, Update metadata and Change cover now work with previews and local cover storage. My notes renders the book note body; Annotations displays an existing linked annotation note. Native reMarkable Cloud synchronization/annotation import and migration tools are not shipped yet. See [progress and verification](docs/PROGRESS.md) for the exact baseline, scope, checks and remaining gaps.
+Open Library and Litres search, Add book, Update metadata and Change cover now work with previews and local cover storage. My notes renders the book note body; Annotations displays an existing linked annotation note. Native reMarkable Cloud catalog, progress and annotation synchronization are implemented; see the documented format limits. See [progress and verification](docs/PROGRESS.md) for the exact baseline, scope, checks and remaining gaps.
 
 ## Development
 
@@ -16,7 +16,7 @@ npm run build
 npm run package
 ```
 
-Installable development artifact: `dist/folio-0.5.4.zip`. MIT attribution is included. Do not install into the live library before a reviewed migration/cutover.
+Installable development artifact: `dist/folio-0.8.0.zip`. MIT attribution is included. Develop and verify with synthetic cards in a separate test vault.
 
 ## Isolated verification
 
@@ -28,7 +28,7 @@ npm run test:obsidian
 npm run test:catalog-live
 ```
 
-Preparation resets synthetic fixtures only at that fixed temporary destination. The integration script rejects other vault paths. This plugin is enabled only in the synthetic test vault; it does not need other book plugins.
+Preparation resets synthetic fixtures only at that fixed temporary destination. The integration script rejects other vault paths. The verification scripts target only the synthetic test vault. Folio does not need other book plugins.
 
 Book cards live in `Books/Library` by default:
 
@@ -43,7 +43,7 @@ liked: true
 ---
 ```
 
-Status values: To read, Reading, Finished, Paused, Abandoned. Missing status stays unset. Device position cannot auto-finish a book. Local cover wikilinks, existing metadata and custom properties are preserved; body text is not required for the library UI.
+Status values: To read, Reading, Finished, Paused, Abandoned. Manual cards without a status stay unset. Source initialization follows the policy below. Local cover wikilinks, existing metadata and custom properties are preserved; body text is not required for the library UI.
 
 ## Source and requirements
 
@@ -75,3 +75,7 @@ Status policy: the first valid source position initializes default cards as To r
 at 0%, Reading between 0 and 100%, or Finished at 100%. Later zero-to-positive
 movement only promotes To read to Reading; it does not auto-finish or override
 Finished/Paused/Abandoned. No dates or reading-history events are inferred.
+
+**Update library** is the shared workflow for covers and book details. Choose **All books**, **Without covers**, **Missing details** or **Needs review**, then **Update next 10** or **Update all**. Saved edition identities are reused; confident new matches save automatically, uncertain matches remain for Review/Apply selected. Existing nonempty values and covers are preserved. A missing local cover file is shown by Without covers but requires deliberate replacement in Review.
+
+Closing stops further requests; reopening refreshes the current library and retains this session's proposals across note renames. Restarting/reloading the plugin discards pending proposals. The detail screen shows a collapsible synopsis, clickable catalog sources and pinned Library/Open note navigation. See [metadata workflows](docs/METADATA.md) and [provider review](docs/PROVIDERS.md).

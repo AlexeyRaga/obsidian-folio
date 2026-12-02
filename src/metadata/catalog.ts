@@ -33,15 +33,73 @@ const put = (p: Properties, k: string, v: unknown): void => {
   )
     p[k] = v;
 };
+/** Catalog prose only; never execute markup or load embedded resources. */
+export function plainDescription(value: unknown): string | undefined {
+  const raw = typeof value === "string" ? value : text(object(value).value);
+  if (!raw || /^\$(?:[0-9a-f]+(?::.*)?|undefined)$/i.test(raw)) return;
+  return (
+    raw
+      .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
+      .replace(/<br\s*\/?\s*>|<\/(?:p|div|li)>/gi, "\n")
+      .replace(/<[^>]*>/g, "")
+      .replace(
+        /&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi,
+        (entity, key: string) => {
+          const named: Record<string, string> = {
+            amp: "&",
+            lt: "<",
+            gt: ">",
+            quot: '"',
+            apos: "'",
+            nbsp: " ",
+          };
+          if (key[0] !== "#") return named[key.toLowerCase()] || entity;
+          const point =
+            key[1].toLowerCase() === "x"
+              ? parseInt(key.slice(2), 16)
+              : parseInt(key.slice(1), 10);
+          return point > 0 &&
+            point <= 0x10ffff &&
+            !(point >= 0xd800 && point <= 0xdfff)
+            ? String.fromCodePoint(point)
+            : "";
+        },
+      )
+      .replace(/[ \t]+/g, " ")
+      .replace(/\n\s*\n+/g, "\n\n")
+      .trim()
+      .slice(0, 12000) || undefined
+  );
+}
 export const isAudio = (format?: string): boolean =>
   !!format &&
   /audio|compact disc|\bcd\b|cassette|mp3|sound recording/i.test(format);
-export const genres = (subjects: unknown): string[] =>
-  strings(subjects).filter((s) =>
-    /^(science fiction|fantasy|fiction|historical fiction|mystery|thriller|romance|horror|poetry|drama|biography|autobiography|essays|short stories|nonfiction|history|philosophy)$/i.test(
-      s.trim(),
+export const genres = (subjects: unknown): string[] => {
+  const aliases: Record<string, string> = {
+    "fantasy fiction": "Fantasy",
+    "juvenile fantasy fiction": "Fantasy",
+    "english fantasy fiction": "Fantasy",
+    "fiction, fantasy, general": "Fantasy",
+    "science-fiction": "Science fiction",
+    "sci-fi": "Science fiction",
+    scifi: "Science fiction",
+    "science fiction literature": "Science fiction",
+    "mystery fiction": "Mystery",
+    "mystery & detective": "Mystery",
+    "fiction, mystery & detective, general": "Mystery",
+  };
+  return [
+    ...new Set(
+      strings(subjects)
+        .map((s) => aliases[s.trim().toLowerCase()] ?? s)
+        .filter((s) =>
+          /^(science fiction|fantasy|fiction|historical fiction|mystery|thriller|romance|horror|poetry|drama|biography|autobiography|essays|short stories|nonfiction|history|philosophy)$/i.test(
+            s.trim(),
+          ),
+        ),
     ),
-  );
+  ];
+};
 export function parseOpenSearch(value: unknown): Candidate[] {
   const root = object(value);
   if (!Array.isArray(root.docs))
@@ -89,10 +147,35 @@ export function parseOpenEdition(value: unknown, work: Candidate): Candidate {
   const fields: Properties = { title: String(d.title) };
   put(fields, "author", work.authors);
   put(fields, "published", date(d.publish_date));
+  put(
+    fields,
+    "description",
+    plainDescription(d.description) ||
+      plainDescription(work.fields.description),
+  );
+  if (
+    !plainDescription(d.description) &&
+    fields.description &&
+    work.fields["metadata-description-url"]
+  ) {
+    fields["metadata-description-url"] =
+      work.fields["metadata-description-url"];
+    fields["metadata-description-id"] = work.fields["metadata-description-id"];
+  }
   put(fields, "publisher", strings(d.publishers).join("; "));
   put(fields, "isbn", strings(d.isbn_13)[0] ?? strings(d.isbn_10)[0]);
   put(fields, "language", language);
   put(fields, "catalog-pages", positive(d.number_of_pages));
+  const editionGenres = genres(d.subjects);
+  put(
+    fields,
+    "genre",
+    editionGenres.length ? editionGenres : strings(work.fields.genre),
+  );
+  if (!editionGenres.length && strings(work.fields.genre).length) {
+    put(fields, "metadata-genre-url", work.fields["metadata-genre-url"]);
+    put(fields, "metadata-genre-id", work.fields["metadata-genre-id"]);
+  }
   put(fields, "original-published-year", work.firstYear);
   put(
     fields,
@@ -124,50 +207,167 @@ export function parseOpenWork(value: unknown, work: Candidate): Candidate {
   put(fields, "author", work.authors);
   put(fields, "original-published-year", work.firstYear);
   put(fields, "genre", genres(d.subjects));
+  put(fields, "description", plainDescription(d.description));
   // A work has no single language, publisher, page count or edition cover.
   return { ...work, fields, coverUrls: [] };
 }
 /** Decode only JSON string arguments. Never evaluate scripts from provider HTML. */
 export function flightText(html: string): string {
   const chunks: string[] = [];
-  for (const m of html.matchAll(/self\.__next_f\.push\((\[.*?\])\)/g))
-    try {
-      const a: unknown = JSON.parse(m[1]);
-      if (Array.isArray(a) && a[0] === 1 && typeof a[1] === "string")
-        chunks.push(a[1]);
-    } catch {
-      /* unrelated script */
-    }
-  return chunks.join("");
-}
-export function namedJSON(source: string, name: string): unknown {
-  const marker = `"${name}":`;
-  const p = source.indexOf(marker);
-  if (p < 0) return;
-  const start = p + marker.length;
-  let quoted = false,
-    escape = false,
-    depth = 0;
-  for (let i = start; i < source.length; i++) {
-    const c = source[i];
-    if (quoted) {
-      if (escape) escape = false;
-      else if (c === "\\") escape = true;
-      else if (c === '"') quoted = false;
-      continue;
-    }
-    if (c === '"') quoted = true;
-    else if (c === "{" || c === "[") depth++;
-    else if (c === "}" || c === "]") {
-      depth--;
-      if (depth === 0) {
-        try {
-          return JSON.parse(source.slice(start, i + 1));
-        } catch {
-          return;
+  const marker = /self\.__next_f\.push\(\s*/g;
+  let match: RegExpExecArray | null;
+  while ((match = marker.exec(html))) {
+    const start = marker.lastIndex;
+    if (html[start] !== "[") continue;
+    let depth = 0,
+      quoted = false,
+      escaped = false;
+    for (let i = start; i < html.length; i++) {
+      const c = html[i];
+      if (quoted) {
+        if (escaped) escaped = false;
+        else if (c === "\\") escaped = true;
+        else if (c === '"') quoted = false;
+        continue;
+      }
+      if (c === '"') quoted = true;
+      else if (c === "[" || c === "{") depth++;
+      else if (c === "]" || c === "}") {
+        depth--;
+        if (depth === 0) {
+          try {
+            const a: unknown = JSON.parse(html.slice(start, i + 1));
+            if (Array.isArray(a) && a[0] === 1 && typeof a[1] === "string")
+              chunks.push(a[1]);
+          } catch {
+            /* malformed JSON data is never executed */
+          }
+          marker.lastIndex = i + 1;
+          break;
         }
       }
+      if (i === html.length - 1) marker.lastIndex = html.length;
     }
+    if (marker.lastIndex === start) break;
+  }
+  return chunks.join("");
+}
+/** Flight text records are UTF-8 byte-counted and need not end with a newline. */
+function flightRecords(source: string): Map<string, unknown> {
+  const bytes = new TextEncoder().encode(source),
+    decoder = new TextDecoder("utf-8", { fatal: true });
+  const records = new Map<string, unknown>();
+  let cursor = 0;
+  while (cursor < bytes.length) {
+    while (bytes[cursor] === 10 || bytes[cursor] === 13) cursor++;
+    if (cursor >= bytes.length) break;
+    // Anonymous resource hints/timestamps are control records, not referenceable models.
+    if (
+      bytes[cursor] === 58 &&
+      (bytes[cursor + 1] === 72 || bytes[cursor + 1] === 78)
+    ) {
+      const newline = bytes.indexOf(10, cursor);
+      cursor = newline < 0 ? bytes.length : newline + 1;
+      continue;
+    }
+    let colon = cursor;
+    while (
+      colon < bytes.length &&
+      colon - cursor < 16 &&
+      ((bytes[colon] >= 48 && bytes[colon] <= 57) ||
+        (bytes[colon] >= 97 && bytes[colon] <= 102))
+    )
+      colon++;
+    if (colon === cursor || bytes[colon] !== 58) break;
+    const id = decoder.decode(bytes.subarray(cursor, colon));
+    const start = colon + 1;
+    if (bytes[start] === 84) {
+      let comma = start + 1;
+      while (
+        comma < bytes.length &&
+        comma - start < 16 &&
+        ((bytes[comma] >= 48 && bytes[comma] <= 57) ||
+          (bytes[comma] >= 97 && bytes[comma] <= 102))
+      )
+        comma++;
+      if (bytes[comma] !== 44 || comma === start + 1) break;
+      const length = parseInt(
+          decoder.decode(bytes.subarray(start + 1, comma)),
+          16,
+        ),
+        end = comma + 1 + length;
+      if (!Number.isSafeInteger(length) || end > bytes.length) break;
+      try {
+        records.set(id, decoder.decode(bytes.subarray(comma + 1, end)));
+      } catch {
+        break;
+      }
+      cursor = end;
+    } else {
+      const newline = bytes.indexOf(10, start),
+        end = newline < 0 ? bytes.length : newline;
+      try {
+        records.set(id, JSON.parse(decoder.decode(bytes.subarray(start, end))));
+      } catch {
+        /* import/debug records are not JSON models */
+      }
+      cursor = end + 1;
+    }
+  }
+  return records;
+}
+export function namedJSON(source: string, name: string): unknown {
+  const records = flightRecords(source);
+  let roots = [...records.values()];
+  if (!records.size) {
+    try {
+      roots = [JSON.parse(source)];
+    } catch {
+      return;
+    }
+  }
+  const resolve = (value: unknown, depth = 0): unknown => {
+    if (depth > 8) return;
+    if (typeof value !== "string" || !value.startsWith("$")) return value;
+    const match = value.match(/^\$([0-9a-f]+)((?::[^:]+)*)$/i);
+    if (!match || !records.has(match[1])) return;
+    let result = records.get(match[1]);
+    for (const key of match[2].split(":").slice(1)) {
+      result = resolve(result, depth + 1);
+      if (
+        key === "props" &&
+        Array.isArray(result) &&
+        result[0] === "$" &&
+        result.length === 4
+      ) {
+        result = result[3];
+        continue;
+      }
+      if (
+        !result ||
+        typeof result !== "object" ||
+        !Object.prototype.hasOwnProperty.call(result, key) ||
+        ["__proto__", "constructor", "prototype"].includes(key)
+      )
+        return;
+      result = (result as Record<string, unknown>)[key];
+    }
+    return typeof result === "string" && result.startsWith("$")
+      ? resolve(result, depth + 1)
+      : result;
+  };
+  // Search parsed models only: a synopsis/text record can contain JSON-like text,
+  // but must never impersonate initialArt/searchData or executable provider code.
+  const pending = roots.map((value) => ({ value, depth: 0 })).reverse();
+  let budget = 50000;
+  while (pending.length && budget-- > 0) {
+    const { value, depth } = pending.pop()!;
+    if (!value || typeof value !== "object" || depth > 64) continue;
+    if (Object.prototype.hasOwnProperty.call(value, name))
+      return resolve((value as Record<string, unknown>)[name]);
+    for (const nested of Object.values(value).reverse())
+      if (nested && typeof nested === "object")
+        pending.push({ value: nested, depth: depth + 1 });
   }
 }
 function litresCandidate(d: Properties): Candidate | undefined {
@@ -222,6 +422,10 @@ export function parseLitresSearch(html: string): Candidate[] {
 }
 export function parseLitresDetail(html: string, c: Candidate): Candidate {
   const art = object(namedJSON(flightText(html), "initialArt"));
+  if (!text(art.id))
+    throw new Error(
+      "Litres edition data is unavailable or its page format changed.",
+    );
   if (text(art.id) !== c.id)
     throw new Error("Litres edition identity changed.");
   const fresh = litresCandidate(art);
@@ -237,6 +441,11 @@ export function parseLitresDetail(html: string, c: Candidate): Candidate {
       /* ignore non-book structured data */
     }
   const fields: Properties = { title: fresh.title };
+  put(
+    fields,
+    "description",
+    plainDescription(book.description) || plainDescription(art.html_annotation),
+  );
   put(fields, "author", fresh.authors);
   put(fields, "language", fresh.language);
   put(fields, "published", date(book.datePublished));
@@ -266,6 +475,7 @@ export function parseLitresDetail(html: string, c: Candidate): Candidate {
 }
 export const METADATA_FIELDS = [
   "title",
+  "description",
   "author",
   "genre",
   "published",
@@ -334,11 +544,23 @@ export function applyMetadata(
   const provenance = { ...object(current["metadata-field-sources"]) };
   for (const c of selected) {
     current[c.key] = c.after;
+    const workField =
+      c.key === "description" || c.key === "genre" ? c.key : undefined;
+    const workDescription =
+      !!workField &&
+      candidate.provider === "openlibrary" &&
+      /^OL\d+W$/.test(
+        String(candidate.fields[`metadata-${workField}-id`] || ""),
+      );
     provenance[c.key] = {
       provider: candidate.provider,
-      id: candidate.id,
-      scope: candidate.scope,
-      url: candidate.url,
+      id: workDescription
+        ? candidate.fields[`metadata-${workField}-id`]
+        : candidate.id,
+      scope: workDescription ? "work" : candidate.scope,
+      url: workDescription
+        ? candidate.fields[`metadata-${workField}-url`]
+        : candidate.url,
       ...(c.key === "written-year" && candidate.fields["metadata-written-date"]
         ? {
             sourceDate: candidate.fields["metadata-written-date"],

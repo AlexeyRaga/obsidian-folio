@@ -2,6 +2,7 @@ import { App, TFile, normalizePath, stringifyYaml } from "obsidian";
 import { Book, Properties } from "../books";
 import { applyMetadata, Candidate, Change, same } from "./catalog";
 import { CatalogClient } from "./client";
+import { bookPath, managedTitle, renameManagedBook } from "../book-names";
 export class MetadataRepository {
   constructor(
     private app: App,
@@ -70,6 +71,7 @@ export class MetadataRepository {
           throw new Error(
             "The book note moved or no longer exists. Reopen it and try again.",
           );
+        let updated: Properties = {};
         await this.app.fileManager.processFrontMatter(file, (p) => {
           if (p.type !== "book")
             throw new Error("This note is no longer a book.");
@@ -79,13 +81,19 @@ export class MetadataRepository {
                 throw new Error(
                   "Cover metadata changed after preview. Review it again.",
                 );
+          const updateTitle =
+            selected.some((c) => c.key === "title" && c.selected) &&
+            (managedTitle(p) || !p.title);
           applyMetadata(
             p,
             selected,
             candidate,
             snapshot["metadata-field-sources"],
           );
+          if (updateTitle) p["folio-managed-title"] = p.title;
+          updated = structuredClone(p);
         });
+        await renameManagedBook(this.app, file, updated);
         return file.path;
       }
       const idField = `${candidate.provider}-${candidate.scope === "edition" ? "edition" : "work"}-id`;
@@ -102,20 +110,6 @@ export class MetadataRepository {
         throw new Error(
           "This catalog identity is already in your library. Open its note to update it.",
         );
-      // Deterministic source suffix also protects rapid double-add before metadataCache reparses.
-      const slug =
-        candidate.title
-          .replace(/[\\/:*?"<>|#^\[\]\x00-\x1f]/g, " ")
-          .replace(/\s+/g, " ")
-          .trim()
-          .slice(0, 100) || "Untitled book";
-      const path = normalizePath(
-        `${folder}/${slug} - ${candidate.provider}-${candidate.id}.md`,
-      );
-      if (this.app.vault.getAbstractFileByPath(path))
-        throw new Error(
-          "A note already exists for this catalog identity. Open it to update it.",
-        );
       const p: Properties = {
         type: "book",
         status: "To read",
@@ -127,6 +121,13 @@ export class MetadataRepository {
       p[idField] = candidate.id;
       if (candidate.workId)
         p[`${candidate.provider}-work-id`] = candidate.workId;
+      p["folio-managed-title"] = p.title;
+      const path = bookPath(
+        folder,
+        p,
+        (path) => !!this.app.vault.getAbstractFileByPath(path),
+      );
+      p["folio-managed-filename"] = path.split("/").pop();
       await this.ensureFolder(folder);
       await this.app.vault.create(path, `---\n${stringifyYaml(p)}---\n\n`);
       return path;

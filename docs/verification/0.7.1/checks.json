@@ -1,0 +1,23 @@
+{
+  "offlineChecks": 184,
+  "realLibrary": {
+    "books": 163,
+    "metadataUpdated": 135,
+    "filenamesRenamed": 163,
+    "managedTitlesUpdated": 107,
+    "descriptions": 133,
+    "bodyMismatches": 0,
+    "protectedPropertyMismatches": 0,
+    "nonemptyManualFieldMismatches": 0
+  },
+  "nativeDetail": {
+    "stickyAfterScroll": true,
+    "catalogLink": true,
+    "synopsisToggle": true
+  },
+  "litres70449772": {
+    "identityValidated": true,
+    "metadataPreviewOpened": true,
+    "remainingChangesApplied": false
+  }
+}
