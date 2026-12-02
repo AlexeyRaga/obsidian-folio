@@ -27,6 +27,8 @@ import {
 } from "./books";
 import { renderStars } from "./ui/stars";
 import { CatalogClient } from "./metadata/client";
+import { LocalCoverRepository } from "./metadata/local-cover";
+import { LocalCoverModal } from "./ui/local-cover";
 import { MetadataRepository } from "./metadata/repository";
 import { catalogLinks } from "./metadata/enrichment";
 import { renameManagedBook } from "./book-names";
@@ -50,6 +52,17 @@ interface Settings {
 }
 export default class FolioPlugin extends Plugin {
   private dialogs = new Set<CatalogModal>();
+  private localCoverDialogs = new Set<LocalCoverModal>();
+  chooseLocalCover(book: Book): void {
+    const modal: LocalCoverModal = new LocalCoverModal(
+      this.app,
+      book,
+      new LocalCoverRepository(this.app),
+      () => this.localCoverDialogs.delete(modal),
+    );
+    this.localCoverDialogs.add(modal);
+    modal.open();
+  }
   private coverBatch?: BatchCoversModal;
   async organizeFilenames(): Promise<{ renamed: number; failed: number }> {
     const report = { renamed: 0, failed: 0 };
@@ -89,6 +102,8 @@ export default class FolioPlugin extends Plugin {
     this.coverBatch?.close();
     for (const modal of this.dialogs) modal.close();
     this.dialogs.clear();
+    for (const modal of this.localCoverDialogs) modal.close();
+    this.localCoverDialogs.clear();
   }
   catalog = new CatalogClient();
   metadata!: MetadataRepository;
@@ -1197,8 +1212,8 @@ class FolioView extends ItemView {
     this.iconButton(actions, "Update metadata", "search", () =>
       this.plugin.catalogDialog(b),
     );
-    this.iconButton(actions, "Change cover", "image", () =>
-      this.plugin.catalogDialog(b, true),
+    this.iconButton(actions, "Choose local cover", "image-plus", () =>
+      this.plugin.chooseLocalCover(b),
     );
     if (annotations)
       this.iconButton(

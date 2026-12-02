@@ -206,3 +206,17 @@
 .folio-enrichment .folio-batch-row { align-items:flex-start; }
 
 .folio-view .folio-hero-sources { display:flex; flex-wrap:wrap; gap:8px 20px; font-size:var(--font-ui-small); margin-top:4px; }
+
+.folio-local-cover { width:min(520px,94vw); }
+.folio-local-cover-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.folio-local-cover .folio-btn { width:auto; flex:0 0 auto; }
+.folio-local-cover-preview { display:flex; justify-content:center; margin:16px 0; }
+.folio-local-cover-preview img { max-width:100%; max-height:340px; object-fit:contain; border-radius:8px; }
+
+.folio-vault-image-picker { width:min(720px,94vw); }
+.folio-vault-image-picker .folio-vault-image-row { display:flex; align-items:center; gap:12px; padding:8px 12px; min-height:80px; }
+.folio-vault-image-thumb { flex:0 0 44px; width:44px; height:64px; display:flex; align-items:center; justify-content:center; border-radius:4px; overflow:hidden; background:var(--background-secondary); color:var(--text-muted); }
+.folio-vault-image-thumb img { display:block; width:100%; height:100%; object-fit:contain; }
+.folio-vault-image-info { min-width:0; flex:1; }
+.folio-vault-image-name { font-weight:var(--font-medium); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.folio-vault-image-path { font-size:var(--font-ui-smaller); color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-top:4px; }

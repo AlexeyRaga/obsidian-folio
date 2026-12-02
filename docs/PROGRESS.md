@@ -332,3 +332,25 @@ The CLI initially could not connect. Opened the known primary SecondBrain vault 
 Native DOM acceptance: shared queue contains all 163 current notes; selecting Without covers through the actual select handler yields 16 matching notes, 10 visible first-page rows, correct selected filter and no false empty message. Public live adapter checks validated Litres 118971 with authors/synopsis; searching The Last Argument of Kings returns canonical OL8400952W first; exact English edition OL48141312M loads Fantasy from the canonical genre tag and a synopsis. These checks did not apply metadata, covers or filenames to user notes; normal enabled source refresh remained independent.
 
 Verification: 201 offline checks passed plus type checker/build/package/diff checks. Aggregate native checks retained under docs/verification/0.8.0. Runtime error capture showed only the previously observed Omnisearch indexing TypeError, no Folio stack; that other plugin was not modified. Git credential-pattern scan and staged diff review exclude settings, tokens, private notes and catalog exports. No push was requested.
+
+## 0.8.1 — local cover chooser (2026-12-03)
+
+Owner requested Choose local cover for books absent from catalogs. Added a detail-screen action with vault image search and native upload, decoded preview and explicit Save cover. JPG/PNG/WebP are signature/size checked (4 MiB); uploads are header-checked before full read. Existing vault images stay in place; uploaded images get immutable local-hash paths under Books/Covers. No provider/network/OCR path is used. Local cover application clears obsolete cover-only catalog attribution, preserves bibliographic identities/body/manual state/unknown fields and unrelated concurrent provenance, and rejects concurrent cover/source/image changes.
+
+Seven repository tests pass for local references, upload reuse, forbidden/oversized payload rejection before writes, conflict handling, unrelated provenance preservation, changed image rejection, source rebinding and immutable attachment protection. Native UI acceptance and installation results follow below. Reel baseline/attribution and movie plugin remain unchanged.
+
+0.8.1 final verification: 208 offline tests passed; type checker/build/package/diff checks passed. The first build exposed an inferred modal self-reference type and a native TFile test-constructor mismatch; both were corrected before reload and a valid rebuilt artifact was verified. Native Obsidian synthetic UI passed ten checks covering chooser controls, save disabled until a decoded preview, upload, existing vault image, local attribution and manual data preservation. All test writes went through an in-memory repository adapter; no real book cover was changed. Retained optional native fixture in scripts/verify-local-cover-ui.js, aggregate results in docs/verification/0.8.1/checks.json. The operating-system file dialog itself was not automated; its DOM input and upload handler were exercised with a synthetic File.
+
+Installed/reloaded Folio 0.8.1 after verifying source/update/catalog tasks idle. Only the five normal plugin artifacts were copied and SHA-256 verified; settings/credentials were not copied/reset. Queue/view state was handed over in memory and the temporary handoff removed. Runtime reports 0.8.1 and exposes the local-cover action. No commit/push was requested for this subsequent feature.
+
+## 0.8.2 — remove duplicate detail action (2026-12-03)
+
+Owner pointed out that Update metadata already handles catalog cover changes. Removed the duplicate Change cover action from the detail screen; Update metadata and Choose local cover remain. No data/schema/write behavior changed.
+
+0.8.2 type check/build/package/diff checks passed. Installed only the five normal artifacts after verifying all Folio tasks/dialogs idle, preserving queue/view state. Native current detail DOM confirms Update metadata present, Choose local cover present and Change cover absent. Settings/credentials and note data untouched by this UI change.
+
+## 0.8.3 — vault image thumbnails (2026-12-03)
+
+Added local thumbnails to Choose from vault through the supported FuzzySuggestModal.renderSuggestion hook. Each row shows a contained 44×64 image, filename and natively highlighted/searchable vault path. Native selection/keyboard behavior is retained. Resource URLs are local, images load lazily, unreadable previews have an image-off fallback. No cover write/data/provider behavior changed.
+
+0.8.3 type checker/build/package and diff checks passed. Installed/reloaded after confirming source/update/catalog/local-cover dialogs idle, preserving queue/view state and settings/credentials. Native synthetic chooser verification confirmed rendered rows, decoded thumbnails, filename/path labels, filtered search, local app resource URLs and unreadable-preview icon fallback. No cover was selected/saved to a real book. Temporary chooser/modal were closed afterward. Aggregate evidence is under docs/verification/0.8.3.

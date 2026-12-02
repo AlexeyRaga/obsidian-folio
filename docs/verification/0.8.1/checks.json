@@ -1,0 +1,16 @@
+{
+  "offlineChecks": 208,
+  "nativeSyntheticUI": {
+    "controls": true,
+    "disabledBeforeChoice": true,
+    "decodedPreview": true,
+    "enabledAfterPreview": true,
+    "uploadSaved": true,
+    "manualFieldsPreserved": true,
+    "localAttribution": true,
+    "vaultImageLinked": true,
+    "singleImageCreated": true,
+    "writesInMemoryOnly": true
+  },
+  "installedVersion": "0.8.1"
+}

@@ -88,3 +88,11 @@ Open Library retries an unmatched English title query without a leading The/A/An
 Open Library works may now contain `genres: ["/tags/OL169T"]`. The adapter reads these public JSON tag records, verifies exact identity/type and `tag_type: genre`, and forwards canonical labels into edition metadata with work-level provenance. Existing genre values remain protected. Optional tag failures use a small explicit subjects/synonym vocabulary; people/places/themes are not copied as genres. No arbitrary tag URL, book file or reading endpoint is requested. A real OL48141312M → OL8400952W → OL169T metadata-chain check produced Fantasy and a synopsis.
 
 Litres Flight record parsing now handles anonymous hint records and UTF-8 byte-counted T text blocks with no newline before the next record. Named fields are read from parsed models, never synopsis text that merely resembles JSON. This fixes actual public edition 118971 (Власть несбывшегося); identity, authors and synopsis were validated on its downloaded public catalog page. Missing/unreadable edition data now has a distinct message from a real ID mismatch. The parser still evaluates no provider JavaScript.
+
+## Local covers (0.8.1)
+
+A book's detail actions include Choose local cover. Choose from vault searches existing JPG/PNG/WebP files, or Upload image opens the native file chooser. A decoded image preview and Save cover confirm the selected image. Images are limited to 4 MiB and signatures are checked; uploads are header-checked before the full file is read. No provider lookup, account, OCR or external upload is involved.
+
+An existing vault image is linked in place. Uploads are copied into Books/Covers using a local content hash; existing attachments are never overwritten or deleted. The book's cover source becomes local and obsolete cover URL/edition attribution is removed. Bibliographic provider IDs and all unrelated field provenance remain. Only cover-related properties change via processFrontMatter, with checks for concurrent cover edits, note source rebinding and image modifications after preview. Automated enrichment preserves these local covers.
+
+Choose from vault displays local image thumbnails, filenames and searchable/highlighted paths. Thumbnail loading is lazy and has a neutral unavailable-preview fallback; choosing/saving behavior is unchanged.

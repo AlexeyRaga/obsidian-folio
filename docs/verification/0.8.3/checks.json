@@ -1,0 +1,13 @@
+{
+  "version": "0.8.3",
+  "nativeVaultPicker": {
+    "rowsRendered": true,
+    "thumbnailsLoaded": true,
+    "namePresent": true,
+    "pathPresent": true,
+    "searchFiltered": true,
+    "localImageURL": true,
+    "errorFallback": true
+  },
+  "noteWrites": false
+}

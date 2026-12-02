@@ -16,7 +16,7 @@ npm run build
 npm run package
 ```
 
-Installable development artifact: `dist/folio-0.8.0.zip`. MIT attribution is included. Develop and verify with synthetic cards in a separate test vault.
+Installable development artifact: `dist/folio-0.8.3.zip`. MIT attribution is included. Develop and verify with synthetic cards in a separate test vault.
 
 ## Isolated verification
 
@@ -79,3 +79,5 @@ Finished/Paused/Abandoned. No dates or reading-history events are inferred.
 **Update library** is the shared workflow for covers and book details. Choose **All books**, **Without covers**, **Missing details** or **Needs review**, then **Update next 10** or **Update all**. Saved edition identities are reused; confident new matches save automatically, uncertain matches remain for Review/Apply selected. Existing nonempty values and covers are preserved. A missing local cover file is shown by Without covers but requires deliberate replacement in Review.
 
 Closing stops further requests; reopening refreshes the current library and retains this session's proposals across note renames. Restarting/reloading the plugin discards pending proposals. The detail screen shows a collapsible synopsis, clickable catalog sources and pinned Library/Open note navigation. See [metadata workflows](docs/METADATA.md) and [provider review](docs/PROVIDERS.md).
+
+For your own image, open a book and choose **Choose local cover** → **Choose from vault** or **Upload image**, review the preview and **Save cover**. Local covers are kept during automatic updates.
