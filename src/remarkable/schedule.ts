@@ -4,6 +4,8 @@ export interface ScheduleState {
   ready: boolean;
   busy: boolean;
   lastSyncAt?: string;
+  lastAttemptAt?: string;
+  retryPending?: boolean;
 }
 export class SyncSchedule {
   private timer?: ReturnType<typeof setInterval>;
@@ -33,9 +35,20 @@ export class SyncSchedule {
     const last = state.lastSyncAt ? Date.parse(state.lastSyncAt) : NaN;
     if (
       !onOpen &&
+      !state.retryPending &&
       Number.isFinite(last) &&
       last <= now &&
       now - last < 6 * 3600000
+    )
+      return;
+    const persistedAttempt = state.lastAttemptAt
+      ? Date.parse(state.lastAttemptAt)
+      : NaN;
+    if (
+      state.retryPending &&
+      Number.isFinite(persistedAttempt) &&
+      persistedAttempt <= now &&
+      now - persistedAttempt < 15 * 60000
     )
       return;
     if (

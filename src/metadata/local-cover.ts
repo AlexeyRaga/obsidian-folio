@@ -2,6 +2,7 @@ import { App, TFile } from "obsidian";
 import { Book, Properties } from "../books";
 import { object, same } from "./catalog";
 import { imageExtension } from "./client";
+import { assertBookIdentity } from "./identity";
 export type LocalCover = { bytes: ArrayBuffer; file?: TFile };
 const equalBytes = (a: ArrayBuffer, b: ArrayBuffer): boolean => {
   const left = new Uint8Array(a),
@@ -62,13 +63,7 @@ export class LocalCoverRepository {
     }
     const path = file.path;
     await this.app.fileManager.processFrontMatter(note, (p) => {
-      if (
-        p.type !== "book" ||
-        p["remarkable-uuid"] !== before["remarkable-uuid"]
-      )
-        throw new Error(
-          "This book changed after preview. Reopen it and try again.",
-        );
+      assertBookIdentity(p, before);
       for (const key of ["cover", "cover-source", "cover-url", "cover-edition"])
         if (!same(p[key], before[key]))
           throw new Error(

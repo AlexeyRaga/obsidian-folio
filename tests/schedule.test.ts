@@ -7,6 +7,44 @@ async function test(name: string, fn: () => unknown) {
   console.log("PASS " + name);
 }
 async function main() {
+  await test("Persisted partial failures respect cooldown across scheduler restarts", async () => {
+    let now = 1000000,
+      calls = 0;
+    const state: ScheduleState = {
+      enabled: true,
+      ready: true,
+      busy: false,
+      lastSyncAt: new Date(now - 1000).toISOString(),
+      lastAttemptAt: new Date(now).toISOString(),
+      retryPending: true,
+    };
+    const refresh = async () => {
+      calls++;
+      return false;
+    };
+    const first = new SyncSchedule(
+      () => state,
+      refresh,
+      () => now,
+    );
+    await first.check(true);
+    assert.equal(calls, 0);
+    first.stop();
+    const restarted = new SyncSchedule(
+      () => state,
+      refresh,
+      () => now,
+    );
+    now += 15 * 60000 - 1;
+    await restarted.check(true);
+    assert.equal(calls, 0);
+    now++;
+    await restarted.check();
+    assert.equal(calls, 1);
+    await restarted.check(true);
+    assert.equal(calls, 1);
+    restarted.stop();
+  });
   await test("Automatic refresh requires enabled sync, selected folder/token and no current work", async () => {
     for (const state of [
       { enabled: false, ready: true, busy: false },
@@ -34,6 +72,8 @@ async function main() {
         ready: true,
         busy: false,
         lastSyncAt: new Date(1000).toISOString(),
+        lastAttemptAt: new Date(1000).toISOString(),
+        retryPending: false,
       }),
       async () => {
         calls++;

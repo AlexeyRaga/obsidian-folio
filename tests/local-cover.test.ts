@@ -195,7 +195,7 @@ async function run() {
     f.properties["remarkable-uuid"] = "other";
     await assert.rejects(
       () => f.repo.apply(f.book, before, { file: f.local, bytes: image() }),
-      /book changed/,
+      /identity changed/,
     );
     assert.equal(f.propertyWrites, 0);
     const g = fixture();
@@ -211,6 +211,16 @@ async function run() {
     );
     assert.deepEqual([...new Uint8Array(g.data.get(path)!)], [1, 2, 3]);
     assert.equal(g.binaryWrites, 1);
+  });
+  await test("Catalog rebinding invalidates local cover previews even when the source UUID stays the same", async () => {
+    const f = fixture(),
+      before = structuredClone(f.properties);
+    f.properties["openlibrary-edition-id"] = "OL3M";
+    await assert.rejects(
+      f.repo.apply(f.book, before, { file: f.local, bytes: image() }),
+      /identity changed/,
+    );
+    assert.equal(f.propertyWrites, 0);
   });
   console.log(`${passed} local-cover tests passed`);
 }

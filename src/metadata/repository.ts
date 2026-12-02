@@ -1,8 +1,16 @@
-import { App, TFile, normalizePath, stringifyYaml } from "obsidian";
+import {
+  App,
+  TFile,
+  normalizePath,
+  stringifyYaml,
+  getFrontMatterInfo,
+  parseYaml,
+} from "obsidian";
 import { Book, Properties } from "../books";
 import { applyMetadata, Candidate, Change, same } from "./catalog";
 import { CatalogClient } from "./client";
 import { bookPath, managedTitle, renameManagedBook } from "../book-names";
+import { assertBookIdentity } from "./identity";
 export class MetadataRepository {
   constructor(
     private app: App,
@@ -26,6 +34,32 @@ export class MetadataRepository {
         await this.app.vault.createFolder(cursor);
     }
   }
+  private async assertNotDuplicate(
+    folder: string,
+    key: string,
+    id: string,
+  ): Promise<void> {
+    // Add is infrequent. Read authoritative frontmatter rather than maintain a
+    // second writable identity index or wait for asynchronous cache publication.
+    for (const file of this.app.vault.getMarkdownFiles()) {
+      if (!file.path.startsWith(folder + "/")) continue;
+      const info = getFrontMatterInfo(await this.app.vault.read(file));
+      if (!info.exists) continue;
+      const p: unknown = parseYaml(info.frontmatter);
+      if (
+        p &&
+        typeof p === "object" &&
+        !Array.isArray(p) &&
+        "type" in p &&
+        p.type === "book" &&
+        key in p &&
+        (p as Properties)[key] === id
+      )
+        throw new Error(
+          "This catalog identity is already in your library. Open its note to update it.",
+        );
+    }
+  }
   async coverFile(url: string): Promise<string> {
     const { data, ext } = await this.client.cover(url);
     const hash = Array.from(
@@ -46,9 +80,33 @@ export class MetadataRepository {
     existing?: Book,
     coverURL?: string,
   ): Promise<string> {
+    // Capture before enqueueing, including nested field values and provenance.
+    candidate = structuredClone(candidate);
+    snapshot = structuredClone(snapshot);
+    const selected = structuredClone(changes);
+    const file = existing
+      ? this.app.vault.getAbstractFileByPath(existing.path)
+      : undefined;
     return this.serial(async () => {
-      // Capture exactly what was reviewed; don't let live UI edits alter an in-flight transaction.
-      const selected: Change[] = changes.map((c) => ({ ...c }));
+      const folder = normalizePath(this.folder()).replace(/\/$/, "");
+      const idField = `${candidate.provider}-${candidate.scope === "edition" ? "edition" : "work"}-id`;
+      if (existing) {
+        if (
+          !(file instanceof TFile) ||
+          this.app.vault.getAbstractFileByPath(file.path) !== file
+        )
+          throw new Error(
+            "The book note moved or no longer exists. Reopen it and try again.",
+          );
+      } else {
+        if (
+          !folder ||
+          folder.startsWith("/") ||
+          folder.split("/").some((p) => !p || p === "." || p === "..")
+        )
+          throw new Error("Invalid book notes folder.");
+        await this.assertNotDuplicate(folder, idField, candidate.id);
+      }
       const beforeCover = snapshot.cover;
       // Validate the preview before downloading. Check live conflicts inside the frontmatter callback.
       applyMetadata(
@@ -66,15 +124,20 @@ export class MetadataRepository {
           selected: true,
         });
       if (existing) {
-        const file = this.app.vault.getAbstractFileByPath(existing.path);
-        if (!(file instanceof TFile))
+        if (
+          !(file instanceof TFile) ||
+          this.app.vault.getAbstractFileByPath(file.path) !== file
+        )
           throw new Error(
             "The book note moved or no longer exists. Reopen it and try again.",
           );
         let updated: Properties = {};
         await this.app.fileManager.processFrontMatter(file, (p) => {
-          if (p.type !== "book")
-            throw new Error("This note is no longer a book.");
+          if (this.app.vault.getAbstractFileByPath(file.path) !== file)
+            throw new Error(
+              "The book note was replaced. Reopen it and try again.",
+            );
+          assertBookIdentity(p, snapshot);
           if (coverURL)
             for (const key of ["cover-source", "cover-url", "cover-edition"])
               if (!same(p[key], snapshot[key]))
@@ -96,20 +159,6 @@ export class MetadataRepository {
         await renameManagedBook(this.app, file, updated);
         return file.path;
       }
-      const idField = `${candidate.provider}-${candidate.scope === "edition" ? "edition" : "work"}-id`;
-      const folder = normalizePath(this.folder());
-      const duplicate = this.app.vault
-        .getMarkdownFiles()
-        .find(
-          (f) =>
-            f.path.startsWith(folder + "/") &&
-            this.app.metadataCache.getFileCache(f)?.frontmatter?.[idField] ===
-              candidate.id,
-        );
-      if (duplicate)
-        throw new Error(
-          "This catalog identity is already in your library. Open its note to update it.",
-        );
       const p: Properties = {
         type: "book",
         status: "To read",

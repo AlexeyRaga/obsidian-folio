@@ -14,6 +14,8 @@ export interface SourceSettings {
   syncAnnotations?: boolean;
   autoSync?: boolean;
   lastSyncAt?: string;
+  lastAttemptAt?: string;
+  retryPending?: boolean;
 }
 interface Secrets {
   getSecret(id: string): string | null;
@@ -84,6 +86,7 @@ export class RemarkableIntegration {
       signal: AbortSignal,
       progress: (done: number, total: number) => void,
     ) => Promise<import("./cloud").Catalog>,
+    private cloudTransport: CloudTransport = transport,
   ) {
     this.schedule = new SyncSchedule(
       () => {
@@ -102,6 +105,8 @@ export class RemarkableIntegration {
             !this.disposed && UUID.test(this.settings.rootFolder) && connected,
           busy: this.running,
           lastSyncAt: this.settings.lastSyncAt,
+          lastAttemptAt: this.settings.lastAttemptAt,
+          retryPending: this.settings.retryPending,
         };
       },
       () => this.refresh(true),
@@ -133,7 +138,7 @@ export class RemarkableIntegration {
     return new ReadOnlyCloud(
       async (request) => {
         if (this.disposed) throw new Error("Connection closed.");
-        return transport(request);
+        return this.cloudTransport(request);
       },
       token,
       signal,
@@ -161,6 +166,11 @@ export class RemarkableIntegration {
       if (!UUID.test(this.settings.rootFolder))
         throw new Error("Select a reMarkable source folder in Folio settings.");
       const client = this.client(controller.signal);
+      // Persist attempts separately: a restart must not turn partial failures
+      // into either a six-hour delay or an immediate retry loop.
+      this.settings.lastAttemptAt = new Date().toISOString();
+      this.settings.retryPending = true;
+      await this.save();
       const catalog = await client.catalog((done, total) =>
         this.setSyncStatus(`Reading catalog metadata: ${done} of ${total}`),
       );
@@ -226,16 +236,21 @@ export class RemarkableIntegration {
         }
       }
       if (controller.signal.aborted) throw new CloudCancelledError();
-      this.settings.lastSyncAt = new Date().toISOString();
+      const retryPending =
+        !catalog.complete || report.failed > 0 || annotations.failed > 0;
+      this.settings.retryPending = retryPending;
+      // Local conflicts require user review; repeated background attempts cannot
+      // resolve them. Transient failures retain the bounded retry schedule.
+      if (!retryPending) this.settings.lastSyncAt = new Date().toISOString();
       await this.save();
       this.setSyncStatus(
-        `Refresh complete. ${report.created} added, ${report.updated} updated; ${report.failed + annotations.failed} failed, ${report.conflicts + annotations.conflicts} conflicts.`,
+        `${retryPending ? "Refresh incomplete. Failed items will be retried automatically when automatic sync is enabled." : "Refresh complete."} ${report.created} added, ${report.updated} updated; ${report.failed + annotations.failed} failed, ${report.conflicts + annotations.conflicts} conflicts.`,
       );
       new Notice(
         `Folio reMarkable: ${report.created} added, ${report.updated} updated, ${report.unchanged} unchanged, ${report.conflicts} conflicts, ${report.failed} failed. Annotations: ${annotations.updated} updated, ${annotations.unchanged} unchanged, ${annotations.empty} empty, ${annotations.conflicts} conflicts, ${annotations.failed} failed.`,
         12000,
       );
-      return true;
+      return !retryPending;
     } catch (error) {
       if (this.disposed) return false;
       const message = timedOut
@@ -277,7 +292,7 @@ export class RemarkableIntegration {
       .addButton((b) =>
         b.setButtonText("Save token").onClick(() => {
           try {
-            new ReadOnlyCloud(transport, credential);
+            new ReadOnlyCloud(this.cloudTransport, credential);
             this.secrets().setSecret(SECRET, credential);
             void this.sourceSettingsChanged();
             credential = "";
@@ -315,7 +330,7 @@ export class RemarkableIntegration {
           try {
             const secrets = this.secrets();
             const token = await ReadOnlyCloud.register(
-              transport,
+              this.cloudTransport,
               code,
               crypto.randomUUID(),
             );
@@ -473,7 +488,7 @@ export class RemarkableIntegration {
       );
     if (this.settings.lastSyncAt)
       container.createEl("p", {
-        text: `Last refresh: ${new Date(this.settings.lastSyncAt).toLocaleString()}`,
+        text: `Last successful refresh: ${new Date(this.settings.lastSyncAt).toLocaleString()}`,
       });
     new Setting(container)
       .setName("Sync annotations")
