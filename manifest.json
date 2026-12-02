@@ -1,0 +1,9 @@
+{
+  "id": "folio",
+  "name": "Folio",
+  "version": "0.3.0",
+  "minAppVersion": "1.7.2",
+  "description": "A book library with explicit reading status, ratings and ordinary Markdown notes.",
+  "author": "Folio contributors; based on Reel by Virus7976",
+  "isDesktopOnly": false
+}

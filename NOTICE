@@ -1,0 +1,15 @@
+Folio includes code and styles adapted from Reel 0.9.69.
+Copyright (c) 2026 Reel contributors.
+Upstream author: Virus7976. MIT License; see LICENSE.
+Repository: https://github.com/virus7976/2026-08-16_obsidian_plugin-movie-tracker_v1
+Baseline commit: f3c873f26371080e2c50a6521ad37e522a016f49
+
+Retained verbatim source excerpts live under upstream/reel for review.
+Executable adaptation: src/ui/stars.ts, src/util/ratings.ts, src/util/haptics.ts;
+grid interaction and detail structure in src/main.ts; styles.css extracted by
+scripts/adapt-styles.py. No upstream credentials/settings are included.
+
+Folio 0.3.0 additionally adapts Reel view.ts (shell/sidebar/toolbar),
+ui/filterSheet.ts, ui/searchModal.ts, ui/titlePage.ts, util/panewidth.ts,
+util/suggest.ts and the associated upstream suggestion tests.
+The original excerpts and hashes are recorded in upstream/BASELINE.json.

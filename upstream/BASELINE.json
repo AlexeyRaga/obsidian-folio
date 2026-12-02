@@ -1,0 +1,22 @@
+{
+  "repository": "https://github.com/virus7976/2026-08-16_obsidian_plugin-movie-tracker_v1",
+  "tag": "0.9.69",
+  "tagObject": "8de1edf20f3d332b6f36ee9e757482dc08e42ec2",
+  "commit": "f3c873f26371080e2c50a6521ad37e522a016f49",
+  "license": "MIT",
+  "files": {
+    "src/render/grid.ts": "d5a599f02f0145a54ce19051ca4f926166bd9fa1778b9b0c95ef1778483414a6",
+    "src/ui/detail.ts": "003eb5f62f2857770c341d0670046d3778a94b80e4e7b32a1cbf549a8c36f451",
+    "src/ui/filterSheet.ts": "7f6b85bd05ce290b1a878b618a15d428d9405068ee53f197ea81d8c84093b164",
+    "src/ui/searchModal.ts": "eb43de1aa8617792a3203e1b7c9d7efd72ba905e101f14da06be3842c5761d06",
+    "src/ui/stars.ts": "91e83655ccb34744900e1ad4c0885d3d52aa1357d84eee3fc65c9a4ed441a166",
+    "src/ui/titlePage.ts": "c549d2fc1b167e9e153f3fe4799847e47a0286d06666a5dbedd5d3a601682e1d",
+    "src/util/haptics.ts": "67799cb89b538c6767037ccbf45d900143d40d7577073a63e8497444ac30d085",
+    "src/util/panewidth.ts": "3adf07ab84d687a0c58ff7a9d9299ace2e759aaae43dd5efb1351728a21481aa",
+    "src/util/ratings.ts": "7f25683f4a2e9c639d9e9224ea0e54631e8bc40bf45d6c83e4e40f38c3d0cb4a",
+    "src/util/suggest.ts": "4dd7148ea3519eecc834067d6bd603a465ece41f15b26d23d2b9bf7473d32055",
+    "src/view.ts": "573c4692aab5f02c9bc78ab9f6c6fd73c23579261f4259e66ec7d5a463caa7b9",
+    "styles.css": "f63b744ad6431d95dfa9e32ea4e36838d6f649c479228b9a6de8e06fa6ff7aa3",
+    "tests/suggest.test.ts": "8066f5891d1c555ca5b5e37d2ad0e3371e4d7a8abc5c53282be3088141e40b43"
+  }
+}

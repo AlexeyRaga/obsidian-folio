@@ -1,0 +1,74 @@
+{
+  "initialArt": {
+    "id": 119466,
+    "cover_url": "/pub/c/cover/119466.jpg",
+    "url": "/book/sergey-lukyanenko/nochnoy-dozor-119466/",
+    "title": "Ночной Дозор",
+    "art_type": 0,
+    "language_code": "ru",
+    "persons": [
+      {
+        "id": 44957,
+        "uuid": "f21dcba7-2a80-102a-9ae1-2dfe723fe7c7",
+        "full_name": "Сергей Лукьяненко",
+        "full_rodit": "Сергея Лукьяненко",
+        "url": "/author/sergey-lukyanenko/",
+        "role": "author",
+        "image_url": "/pub/authors/100/00/04/49/00044957.jpg",
+        "metric_counters": [],
+        "is_subscribed": false
+      }
+    ],
+    "series": [
+      {
+        "id": 728,
+        "uuid": "619d2b7c-5b5b-11e4-96e2-0025905a06ea",
+        "name": "Дозоры",
+        "url": "/series/dozory-728/",
+        "arts_count": 30,
+        "top_arts": [],
+        "unique_arts_count": 36,
+        "art_order": 1
+      }
+    ],
+    "date_written_at": "1998-01-01",
+    "genres": [
+      {
+        "id": 5225,
+        "uuid": "ed174c8c-f034-11e5-a511-0cc47a5454c6",
+        "name": "городское фэнтези",
+        "is_root": false,
+        "url": "/genre/gorodskoe-5225/",
+        "is_main": true
+      },
+      {
+        "id": 5232,
+        "uuid": "ed17572a-f034-11e5-a511-0cc47a5454c6",
+        "name": "боевое фэнтези",
+        "is_root": false,
+        "url": "/genre/boevoe-5232/",
+        "is_main": false
+      }
+    ]
+  },
+  "structuredBooks": [
+    {
+      "@type": "Book",
+      "name": "Ночной Дозор",
+      "url": "https://www.litres.ru/book/sergey-lukyanenko/nochnoy-dozor-119466/",
+      "image": "https://cdn.litres.ru/pub/c/cover/119466.jpg",
+      "author": {
+        "@type": "Person",
+        "name": "Сергей Лукьяненко"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "ЛитРес"
+      },
+      "isbn": "978-5-17-084407-4",
+      "datePublished": "2010",
+      "numberOfPages": 410,
+      "bookFormat": "https://schema.org/EBook"
+    }
+  ]
+}

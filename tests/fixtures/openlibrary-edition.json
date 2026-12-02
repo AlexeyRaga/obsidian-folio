@@ -1,0 +1,26 @@
+{
+  "works": [
+    {
+      "key": "/works/OL66554W"
+    }
+  ],
+  "title": "Pride and Prejudice",
+  "publishers": [
+    "T. Nelson & Sons"
+  ],
+  "publish_date": "xxxx",
+  "key": "/books/OL50444320M",
+  "covers": [
+    15095637,
+    14618738,
+    14589724,
+    14554092
+  ],
+  "languages": [
+    {
+      "key": "/languages/eng"
+    }
+  ],
+  "physical_format": "hardcover",
+  "number_of_pages": 345
+}

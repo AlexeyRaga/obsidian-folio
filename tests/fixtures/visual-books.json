@@ -1,0 +1,126 @@
+[
+  {
+    "title": "Dune",
+    "author": [
+      "Frank Herbert"
+    ],
+    "workId": "/works/OL893414W",
+    "editionId": "/books/OL7500941M",
+    "firstYear": 1965,
+    "coverId": 9705237,
+    "source": "https://covers.openlibrary.org/b/id/9705237-L.jpg?default=false"
+  },
+  {
+    "title": "Frankenstein",
+    "author": [
+      "Mary Shelley"
+    ],
+    "workId": "/works/OL450063W",
+    "editionId": "/books/OL37044608M",
+    "firstYear": 1818,
+    "coverId": 12621882,
+    "source": "https://covers.openlibrary.org/b/id/12621882-L.jpg?default=false"
+  },
+  {
+    "title": "The Hobbit",
+    "author": [
+      "J.R.R. Tolkien"
+    ],
+    "workId": "/works/OL27482W",
+    "editionId": "/books/OL51709286M",
+    "firstYear": 1937,
+    "coverId": 15223072,
+    "source": "https://covers.openlibrary.org/b/id/15223072-L.jpg?default=false"
+  },
+  {
+    "title": "The Great Gatsby",
+    "author": [
+      "F. Scott Fitzgerald"
+    ],
+    "workId": "/works/OL468431W",
+    "editionId": "/books/OL47769457M",
+    "firstYear": 1920,
+    "coverId": 14635758,
+    "source": "https://covers.openlibrary.org/b/id/14635758-L.jpg?default=false"
+  },
+  {
+    "title": "The Left Hand of Darkness",
+    "author": [
+      "Ursula K. Le Guin"
+    ],
+    "workId": "/works/OL59800W",
+    "editionId": "/books/OL58688990M",
+    "firstYear": 1969,
+    "coverId": 14920821,
+    "source": "https://covers.openlibrary.org/b/id/14920821-L.jpg?default=false"
+  },
+  {
+    "title": "The Dispossessed",
+    "author": [
+      "Ursula K. Le Guin"
+    ],
+    "workId": "/works/OL59863W",
+    "editionId": "/books/OL24938050M",
+    "firstYear": 1974,
+    "coverId": 6902259,
+    "source": "https://covers.openlibrary.org/b/id/6902259-L.jpg?default=false"
+  },
+  {
+    "title": "Pride and Prejudice",
+    "author": [
+      "Jane Austen"
+    ],
+    "workId": "/works/OL66554W",
+    "editionId": "/books/OL50444320M",
+    "firstYear": 1813,
+    "coverId": 15095637,
+    "source": "https://covers.openlibrary.org/b/id/15095637-L.jpg?default=false"
+  },
+  {
+    "title": "Animal Farm / Nineteen Eighty-Four",
+    "author": [
+      "George Orwell",
+      "G Orwell",
+      "George Orwel",
+      "George Orwell"
+    ],
+    "workId": "/works/OL1167981W",
+    "editionId": "/books/OL47761434M",
+    "firstYear": 1949,
+    "coverId": 14870116,
+    "source": "https://covers.openlibrary.org/b/id/14870116-L.jpg?default=false"
+  },
+  {
+    "title": "Jane Eyre",
+    "author": [
+      "Charlotte Brontë"
+    ],
+    "workId": "/works/OL1095427W",
+    "editionId": "/books/OL37937784M",
+    "firstYear": 1847,
+    "coverId": 12752089,
+    "source": "https://covers.openlibrary.org/b/id/12752089-L.jpg?default=false"
+  },
+  {
+    "title": "Dracula",
+    "author": [
+      "Bram Stoker"
+    ],
+    "workId": "/works/OL85892W",
+    "editionId": "/books/OL37044817M",
+    "firstYear": 1897,
+    "coverId": 12622155,
+    "source": "https://covers.openlibrary.org/b/id/12622155-L.jpg?default=false"
+  },
+  {
+    "title": "The Picture of Dorian Gray",
+    "author": [
+      "Oscar Wilde"
+    ],
+    "workId": "/works/OL8193416W",
+    "editionId": "/books/OL46984115M",
+    "firstYear": 1890,
+    "coverId": 14314700,
+    "source": "https://covers.openlibrary.org/b/id/14314700-L.jpg?default=false"
+  }
+]

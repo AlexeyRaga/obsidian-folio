@@ -1,0 +1,214 @@
+{
+  "searchData": {
+    "data": [
+      {
+        "type": "text_book",
+        "instance": {
+          "id": 119466,
+          "cover_url": "/pub/c/cover/119466.jpg",
+          "url": "/book/sergey-lukyanenko/nochnoy-dozor-119466/",
+          "title": "Ночной Дозор",
+          "art_type": 0,
+          "language_code": "ru",
+          "persons": [
+            {
+              "id": 44957,
+              "uuid": "f21dcba7-2a80-102a-9ae1-2dfe723fe7c7",
+              "full_name": "Сергей Лукьяненко",
+              "full_rodit": "Сергея Лукьяненко",
+              "url": "/author/sergey-lukyanenko/",
+              "role": "author"
+            }
+          ],
+          "series": [],
+          "date_written_at": "1998-01-01"
+        }
+      },
+      {
+        "type": "audiobook",
+        "instance": {
+          "id": 2469805,
+          "cover_url": "/pub/c/cover/2469805.jpg",
+          "url": "/audiobook/sergey-lukyanenko/nochnoy-dozor-2469805/",
+          "title": "Ночной Дозор",
+          "art_type": 1,
+          "language_code": "ru",
+          "persons": [
+            {
+              "id": 44957,
+              "uuid": "f21dcba7-2a80-102a-9ae1-2dfe723fe7c7",
+              "full_name": "Сергей Лукьяненко",
+              "full_rodit": "Сергея Лукьяненко",
+              "url": "/author/sergey-lukyanenko/",
+              "role": "author"
+            },
+            {
+              "id": 64600,
+              "uuid": "ffc95456-604e-102c-a9ac-5025ca853da2",
+              "full_name": "Александр Кокшаров",
+              "full_rodit": "Александра Кокшарова",
+              "url": "/author/aleksandr-koksharov/",
+              "role": "reader"
+            }
+          ],
+          "series": [],
+          "date_written_at": "1998-01-01"
+        }
+      },
+      {
+        "type": "text_book",
+        "instance": {
+          "id": 120257,
+          "cover_url": "/pub/c/cover/120257.jpg",
+          "url": "/book/andrey-voronin/nochnoy-dozor-120257/",
+          "title": "Ночной дозор",
+          "art_type": 0,
+          "language_code": "ru",
+          "persons": [
+            {
+              "id": 45345,
+              "uuid": "0c47b766-2a81-102a-9ae1-2dfe723fe7c7",
+              "full_name": "Андрей Воронин",
+              "full_rodit": "Андрея Воронина",
+              "url": "/author/andrey-voronin/",
+              "role": "author"
+            }
+          ],
+          "series": [],
+          "date_written_at": "2014-01-01"
+        }
+      },
+      {
+        "type": "text_book",
+        "instance": {
+          "id": 66805963,
+          "cover_url": "/pub/c/cover/66805963.jpg",
+          "url": "/book/sergey-lukyanenko/dozory-nochnoy-dozor-dnevnoy-dozor-sumerechnyy-dozor-66805963/",
+          "title": "Дозоры: Ночной Дозор. Дневной Дозор. Сумеречный Дозор",
+          "art_type": 0,
+          "language_code": "ru",
+          "persons": [
+            {
+              "id": 44957,
+              "uuid": "f21dcba7-2a80-102a-9ae1-2dfe723fe7c7",
+              "full_name": "Сергей Лукьяненко",
+              "full_rodit": "Сергея Лукьяненко",
+              "url": "/author/sergey-lukyanenko/",
+              "role": "author"
+            }
+          ],
+          "series": [],
+          "date_written_at": "2003-01-01"
+        }
+      },
+      {
+        "type": "audiobook",
+        "instance": {
+          "id": 72153697,
+          "cover_url": "/pub/c/cover/72153697.jpg",
+          "url": "/audiobook/sergey-lukyanenko/dozory-nochnoy-dozor-dnevnoy-dozor-sumerechnyy-dozor-72153697/",
+          "title": "Дозоры: Ночной Дозор. Дневной Дозор. Сумеречный Дозор",
+          "art_type": 1,
+          "language_code": "ru",
+          "persons": [
+            {
+              "id": 44957,
+              "uuid": "f21dcba7-2a80-102a-9ae1-2dfe723fe7c7",
+              "full_name": "Сергей Лукьяненко",
+              "full_rodit": "Сергея Лукьяненко",
+              "url": "/author/sergey-lukyanenko/",
+              "role": "author"
+            },
+            {
+              "id": 64600,
+              "uuid": "ffc95456-604e-102c-a9ac-5025ca853da2",
+              "full_name": "Александр Кокшаров",
+              "full_rodit": "Александра Кокшарова",
+              "url": "/author/aleksandr-koksharov/",
+              "role": "reader"
+            },
+            {
+              "id": 1971515,
+              "uuid": "1b58237e-37a1-11e1-aac2-5924aae99221",
+              "full_name": "Евгений Булдаков",
+              "full_rodit": "",
+              "url": "/author/evgeniy-buldakov/",
+              "role": "reader"
+            }
+          ],
+          "series": [],
+          "date_written_at": "2003-01-01"
+        }
+      },
+      {
+        "type": "text_book",
+        "instance": {
+          "id": 166382,
+          "cover_url": "/pub/c/cover/166382.jpg",
+          "url": "/book/sergey-lukyanenko/nochnoy-dozor-166382/",
+          "title": "Ночной Дозор (киносценарий)",
+          "art_type": 0,
+          "language_code": "ru",
+          "persons": [
+            {
+              "id": 44957,
+              "uuid": "f21dcba7-2a80-102a-9ae1-2dfe723fe7c7",
+              "full_name": "Сергей Лукьяненко",
+              "full_rodit": "Сергея Лукьяненко",
+              "url": "/author/sergey-lukyanenko/",
+              "role": "author"
+            }
+          ],
+          "series": [],
+          "date_written_at": "2002-01-01"
+        }
+      },
+      {
+        "type": "text_book",
+        "instance": {
+          "id": 71553409,
+          "cover_url": "/pub/c/cover/71553409.jpg",
+          "url": "/book/andrey-pylinskiy/nochnoy-dozor-mechtalet-i-sergey-71553409/",
+          "title": "Ночной Дозор, Мечталёт и Сергей",
+          "art_type": 0,
+          "language_code": "ru",
+          "persons": [
+            {
+              "id": 33143302,
+              "uuid": "a10d376c-191b-4f12-b4b7-af8f76b25ed7",
+              "full_name": "Андрей Пылинский",
+              "full_rodit": "Андрея Пылинского",
+              "url": "/author/andrey-pylinskiy/",
+              "role": "author"
+            }
+          ],
+          "series": [],
+          "date_written_at": "2025-01-11"
+        }
+      },
+      {
+        "type": "text_book",
+        "instance": {
+          "id": 120258,
+          "cover_url": "/pub/c/cover/120258.jpg",
+          "url": "/book/andrey-voronin/nochnoy-dozor-umeret-nepozvolitelnaya-roskosh-120258/",
+          "title": "Ночной дозор. Умереть – непозволительная роскошь",
+          "art_type": 0,
+          "language_code": "ru",
+          "persons": [
+            {
+              "id": 45345,
+              "uuid": "0c47b766-2a81-102a-9ae1-2dfe723fe7c7",
+              "full_name": "Андрей Воронин",
+              "full_rodit": "Андрея Воронина",
+              "url": "/author/andrey-voronin/",
+              "role": "author"
+            }
+          ],
+          "series": [],
+          "date_written_at": "2014-01-01"
+        }
+      }
+    ]
+  }
+}

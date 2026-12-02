@@ -1,0 +1,28 @@
+{
+  "docs": [
+    {
+      "author_name": [
+        "Jane Austen"
+      ],
+      "first_publish_year": 1813,
+      "key": "/works/OL66554W",
+      "title": "Pride and Prejudice"
+    },
+    {
+      "author_name": [
+        "Jane Austen"
+      ],
+      "first_publish_year": 1813,
+      "key": "/works/OL15165350W",
+      "title": "Pride and Prejudice"
+    },
+    {
+      "author_name": [
+        "Jane Austen"
+      ],
+      "first_publish_year": 1818,
+      "key": "/works/OL66512W",
+      "title": "Novels (Emma / Mansfield Park / Northanger Abbey / Persuasion / Pride and Prejudice / Sense and Sensibility)"
+    }
+  ]
+}

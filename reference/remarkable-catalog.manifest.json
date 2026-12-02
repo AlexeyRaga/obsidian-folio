@@ -1,0 +1,9 @@
+{
+  "id": "bookshelf-remarkable-link",
+  "name": "reMarkable Book Catalog",
+  "version": "2.1.1",
+  "minAppVersion": "1.13.4",
+  "description": "Sync book presence, reading position and separate annotations from reMarkable into Bookshelf, without PDF/EPUB files.",
+  "author": "Local vault integration",
+  "isDesktopOnly": true
+}

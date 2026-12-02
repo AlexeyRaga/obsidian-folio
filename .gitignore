@@ -1,0 +1,14 @@
+node_modules/
+main.js
+*.map
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+.DS_Store
+.obsidian/
+.test-vault/
+*.local.json
+.devenv/
+.direnv/

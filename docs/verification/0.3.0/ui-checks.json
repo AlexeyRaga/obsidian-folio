@@ -1,0 +1,30 @@
+{
+  "checks": [
+    "Reel desktop sidebar is 212 px and visible",
+    "Sidebar contains functional book sections, without dormant film features",
+    "All public catalog covers render locally",
+    "Toolbar chips and layout buttons share one 30 px row",
+    "Sidebar Reading scopes the library",
+    "Filter sheet supports multiple statuses",
+    "Only active filters appear as removable toolbar chips",
+    "Toolbar stays aligned with active filters",
+    "Clear filters restores the full library",
+    "Toolbar stays aligned after changing layout",
+    "Dense mode uses the original compact cover treatment",
+    "List mode renders every book as a cover row",
+    "Sort menu remembers the selected sort",
+    "Layout and sort survive plugin reload",
+    "Detail uses the Reel desktop hero with a local cover",
+    "Your entry offers five direct reading statuses",
+    "Content tabs switch between personal notes and annotations",
+    "Escape restores the library and its scroll position",
+    "Narrow layout hides the sidebar without horizontal overflow",
+    "Library search remains visible and usable on a narrow pane",
+    "Narrow library search filters books",
+    "Mobile toolbar retains a common center and 44 px targets",
+    "Narrow detail has no horizontal overflow",
+    "Reel-derived components inherit the host light/dark theme",
+    "No captured runtime errors in visual interaction checks"
+  ],
+  "total": 11
+}

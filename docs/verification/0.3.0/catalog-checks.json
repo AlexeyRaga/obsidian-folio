@@ -1,0 +1,19 @@
+{
+  "checks": [
+    "Real English work exposes selectable editions",
+    "Real edition cover preview loads",
+    "Cover saved as a local image wikilink",
+    "Downloaded cover exists independently of catalog connection",
+    "My notes renders personal Markdown in detail",
+    "Manual title replacement defaults off",
+    "Manual/existing cover replacement defaults off",
+    "Real Russian series exposes its volume separately",
+    "Metadata preview fits a 390 px viewport",
+    "Existing-card update preserves manual and device fields",
+    "Update metadata creates no duplicate book note",
+    "Metadata enrichment preserves personal body byte for byte",
+    "Repeat add of selected edition is rejected",
+    "No captured runtime errors"
+  ],
+  "notePath": "Books/Library/Pride and Prejudice - openlibrary-OL50444320M.md"
+}
