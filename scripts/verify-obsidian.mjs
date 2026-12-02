@@ -210,3 +210,8 @@ if (process.argv.includes("--remarkable"))
 
 if (process.argv.includes("--annotations"))
   await import("./verify-annotations-local.mjs");
+
+if (process.argv.includes("--folder-settings")) {
+  const { verifyFolderSettings } = await import("./verify-folder-settings.mjs");
+  await verifyFolderSettings(evaluate);
+}

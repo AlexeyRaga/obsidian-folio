@@ -125,6 +125,13 @@ export default class FolioPlugin extends Plugin {
       const source = saved.remarkable as Record<string, unknown>;
       if (typeof source.rootFolder === "string")
         this.settings.remarkable.rootFolder = source.rootFolder;
+      if (typeof source.autoSync === "boolean")
+        this.settings.remarkable.autoSync = source.autoSync;
+      if (
+        typeof source.lastSyncAt === "string" &&
+        Number.isFinite(Date.parse(source.lastSyncAt))
+      )
+        this.settings.remarkable.lastSyncAt = source.lastSyncAt;
       if (typeof source.syncAnnotations === "boolean")
         this.settings.remarkable.syncAnnotations = source.syncAnnotations;
       if (Array.isArray(source.includeTags))
@@ -138,6 +145,7 @@ export default class FolioPlugin extends Plugin {
       () => this.saveData(this.settings),
       () => this.settings.libraryFolder,
     );
+    this.app.workspace.onLayoutReady(() => this.remarkable.start());
     this.addCommand({
       id: "refresh-remarkable",
       name: "Refresh reMarkable catalog and positions",
@@ -1139,7 +1147,7 @@ class FolioView extends ItemView {
       }
       box.createDiv({
         cls: "folio-hint",
-        text: "A saved position, not a reading session. Status is set by you.",
+        text: "A saved position, not a reading session. You can change the status at any time.",
       });
     }
     const facets = main.createDiv({ cls: "folio-facets" });

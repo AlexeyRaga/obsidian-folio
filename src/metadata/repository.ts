@@ -116,7 +116,11 @@ export class MetadataRepository {
         throw new Error(
           "A note already exists for this catalog identity. Open it to update it.",
         );
-      const p: Properties = { type: "book", status: "To read" };
+      const p: Properties = {
+        type: "book",
+        status: "To read",
+        "status-source": "default",
+      };
       applyMetadata(p, selected, candidate, snapshot["metadata-field-sources"]);
       if (!p.title) p.title = candidate.title;
       // Identity belongs to the explicit selection even if no bibliographic field needed replacing.

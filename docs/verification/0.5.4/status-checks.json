@@ -1,0 +1,10 @@
+{
+  "version": "0.5.4",
+  "initialized": 163,
+  "failed": 0,
+  "bodyMismatches": 0,
+  "sidebarCards": {"Library": 163, "Reading": 47, "Finished": 89, "To read": 27},
+  "offlineChecks": 162,
+  "firstSnapshotGuardPersisted": true,
+  "historyDatesInvented": false
+}

@@ -1,4 +1,4 @@
-# Native reMarkable source preview — 0.5.0
+# Native reMarkable source preview — 0.5.4
 
 ## Implemented boundary
 
@@ -24,8 +24,12 @@ src/remarkable/parser. No third-party runtime dependency was added.
 This protocol is reverse engineered, not a promise of a stable official API.
 
 Tests use synthetic payloads shaped from those actual schemas. No owner account
-payloads or credentials have been fetched, exported or committed. Live Cloud
-compatibility remains unverified until the owner connects the isolated preview.
+payloads or credentials have been fetched, exported or committed. Authenticated folder discovery was verified during the 0.5.1 correction: 256
+metadata entries scanned, 47 available folders, with no book payload requests.
+After the 0.5.3 fixes, real source sync completed with 163 unique book cards,
+163 positions, three linked annotation notes, 160 empty annotation snapshots,
+zero failures and zero conflicts. This validates the observed library, not all
+possible firmware/scene formats.
 
 ## Connection in the isolated test vault
 
@@ -43,7 +47,8 @@ platform behavior; Folio makes no independent encryption or cross-device sync
 claim. See [Obsidian's guide](https://github.com/obsidianmd/obsidian-developer-docs/blob/main/en/Plugins/Guides/Store%20secrets.md).
 Connect separately on each device. No token is requested in chat or frontmatter.
 
-Load folders, select the source folder, optionally enter exact comma-separated
+Load folders, select the source folder by name/path in the Source folder dropdown
+(UUIDs are internal values, not user-facing labels), optionally enter exact comma-separated
 tags, then Refresh now. The command **Refresh reMarkable catalog and positions**
 also runs a manual refresh. The source folder is never hardcoded. Nested folder
 membership and inherited tags use OR filtering; deleted entries, trash chains,
@@ -77,8 +82,8 @@ sorted. A known modern lastOpened UUID must resolve to an active page; a missing
 or deleted UUID does not fall back to an index into another page order. Legacy
 lastOpenedPage is zero based and must be in bounds. No page count or position is
 invented from bibliographic catalog-pages or an empty page list. Epoch-millisecond
-lastOpened strings are retained only when valid. Position 100% never sets
-Finished; first-page position never sets Reading; no reading session is created.
+lastOpened strings are retained only when valid. The owner later approved first-snapshot status initialization (see below); no
+reading dates or sessions are created from snapshots.
 
 ## Limits and next work
 
@@ -90,11 +95,22 @@ session stops the catalog operation. Individual malformed items are counted as
 partial failures; a missing selected root aborts before note writes. Unloading
 the plugin stops further requests/writes after the current API operation.
 
-This remains manual synchronization: no scheduler, persistent metadata cache,
+Automatic sync is enabled by default: one refresh on vault open, then every six
+hours while Obsidian remains open. A selected source folder and saved token are
+required. The settings window can be closed. Automatic/manual runs share a
+non-overlap guard; failed global runs retry no more often than every 15 minutes.
+A completed refresh persists lastSyncAt; a stopped plugin clears the timer and
+cancels in-flight requests before further writes. Requests already in the host
+network stack may finish receiving bytes. A manual Refresh now and Cancel refresh
+remain available; the UI reports catalog/annotation stages and counters.
+
+There is no persistent metadata cache,
 source absence reconciliation, explicit matching of multiple device copies to
 one work, or migration preview/backups/rollback yet. The catalog is reread on
 refresh; unchanged local properties are not rewritten. Physical mobile behavior
-and actual account authentication still need validation. Settings have DOM checks,
+still needs physical-device validation. Authentication, folder discovery and
+the first source positions have now been exercised against the real account.
+Settings have DOM checks,
 not a visually approved native Settings-window capture.
 
 ## Annotations and reading progress — 0.5.0
@@ -110,8 +126,18 @@ page-specific web URL is invented.
 
 Reading position now also has Reel's actual thin cover progress bar and a
 percentage caption in the gallery, and a source page/count/percentage bar in
-detail. This is device position, independent of manual status. 100% does not
-finish a book, and unknown/stale positions are not reading sessions.
+detail. This is device position. The owner subsequently approved initial status seeding:
+0% → To read, intermediate → Reading, 100% → Finished, only for new/default
+status at the first valid snapshot. Later only a 0-to-positive movement starts
+a To read book; even a later 0-to-100 starts Reading rather than Finished.
+Finished/Paused/Abandoned and unknown states are preserved. Unknown/stale positions
+are not reading sessions.
+
+`remarkable-progress-initialized: true` prevents repeating initial classification.
+`status-source` records `default`, `remarkable-initial`, `remarkable-progress` or
+`manual`. An explicit UI status choice records manual provenance. Existing cards
+with intentionally unset status after initialization stay unset. No Started/Finished
+date or historical event is manufactured by this policy.
 
 ### State and safe writes
 
@@ -161,7 +187,10 @@ canvas is CSS, not part of the SVG/book. Stroke widths/colors are a bounded
 approximation, not pixel-identical device brush simulation. Literal quoting
 escapes imported Markdown/HTML/embed syntax.
 
-Annotations are limited to 2,000 active pages, 6,000 allowed sidecars, 16 MiB per
+Annotation retrieval allows up to 100,000 document page IDs, with a separate
+limit of 2,000 pages that actually have permitted sidecars. Long unmarked books
+are not rejected by the marked-page limit. There are at most 6,000 allowed
+sidecars, 16 MiB per
 file and 64 MiB per document, with limits checked before retrieval where possible
 and again on actual bytes. Every retrieved sidecar is verified against its hash.
 Parsers have bounded item/point counts, nesting and text; a rendered SVG and an
@@ -169,7 +198,9 @@ annotation body are each limited to 8 MiB. Requests cannot stream-abort bytes
 already received by Obsidian requestUrl.
 
 Modern hidden layers and single-item tombstones are handled; deleted document
-pages are excluded. Unresolved eraser strokes, multi-item scene erasures,
+pages are excluded. A residual file with only eraser strokes has no visible ink
+and is treated as empty, after bounds/coordinate validation. Erasers mixed with
+visible ink still fail conservatively, as do multi-item scene erasures,
 ambiguous duplicate/visibility states, cycles and unknown/malformed scene blocks
 fail conservatively and preserve previous annotations. The parser may recognize
 more formats than this strict renderer accepts. Legacy layer visibility is

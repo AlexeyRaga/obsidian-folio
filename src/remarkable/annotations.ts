@@ -231,6 +231,30 @@ const colors: Record<number, string> = {
 };
 export function inkSvg(strokes: Stroke[]): string | undefined {
   if (!strokes.length) return;
+  // A residual eraser-only file contains no visible ink. Preserve strict handling
+  // when an eraser coexists with drawn strokes: skipping it could revive erased ink.
+  const totalPoints = strokes.reduce((count, s) => count + s.points.length, 0);
+  if (totalPoints > 500000)
+    throw new Error("Handwriting exceeds its point limit.");
+  if (
+    strokes.some((s) =>
+      s.points.some(
+        (p) =>
+          !Number.isFinite(p.x) ||
+          !Number.isFinite(p.y) ||
+          Math.abs(p.x) > 1e6 ||
+          Math.abs(p.y) > 1e6,
+      ),
+    )
+  )
+    throw new Error("Invalid handwriting coordinates.");
+  const meaningful = strokes.filter((s) => s.points.length > 0);
+  if (!meaningful.length) return;
+  if (
+    meaningful.length &&
+    meaningful.every((s) => [6, 8].includes("tool" in s ? s.tool : s.brushType))
+  )
+    return;
   const lines: {
     points: { x: number; y: number }[];
     width: number;
@@ -324,9 +348,12 @@ export function parseAnnotations(
   pageIDs: string[],
 ): AnnotatedPage[] {
   const output: AnnotatedPage[] = [];
+  const byPage = new Map<string, AnnotationFile[]>();
+  for (const file of files)
+    byPage.set(file.pageID, [...(byPage.get(file.pageID) || []), file]);
   for (let index = 0; index < pageIDs.length; index++) {
     const id = pageIDs[index];
-    const pageFiles = files.filter((f) => f.pageID === id);
+    const pageFiles = byPage.get(id) || [];
     const quotes: string[] = [];
     let text = "";
     const strokes: Stroke[] = [];

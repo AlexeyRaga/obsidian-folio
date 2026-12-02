@@ -1,12 +1,12 @@
 {
   "name": "obsidian-folio",
-  "version": "0.5.0",
+  "version": "0.5.4",
   "private": true,
   "license": "MIT",
   "scripts": {
     "build": "python3 scripts/adapt-styles.py && tsc --noEmit && node esbuild.config.mjs production",
     "typecheck": "tsc --noEmit",
-    "test": "npm run test:library && npm run test:metadata && npm run test:upstream-ui && npm run test:remarkable && npm run test:annotations && npm run test:parser",
+    "test": "npm run test:library && npm run test:metadata && npm run test:upstream-ui && npm run test:remarkable && npm run test:annotations && npm run test:parser && npm run test:schedule && npm run test:status",
     "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\" \"scripts/*.mjs\"",
     "test:obsidian": "node scripts/verify-obsidian.mjs",
     "prepare:test-vault": "npm run build && node scripts/prepare-test-vault.mjs",
@@ -18,7 +18,9 @@
     "test:ui": "node scripts/verify-reel-ui.mjs",
     "test:remarkable": "esbuild tests/remarkable.test.ts --bundle --platform=node --alias:obsidian=./tests/remarkable-stub.ts --outfile=/tmp/folio-remarkable-test.cjs && node /tmp/folio-remarkable-test.cjs",
     "test:annotations": "esbuild tests/annotations.test.ts --bundle --platform=node --alias:obsidian=./tests/annotation-obsidian-stub.ts --outfile=/tmp/folio-annotations-test.cjs && node /tmp/folio-annotations-test.cjs",
-    "test:parser": "node scripts/test-parser.mjs"
+    "test:parser": "node scripts/test-parser.mjs",
+    "test:schedule": "esbuild tests/schedule.test.ts --bundle --platform=node --outfile=/tmp/folio-schedule-test.cjs && node /tmp/folio-schedule-test.cjs",
+    "test:status": "esbuild tests/status.test.ts --bundle --platform=node --outfile=/tmp/folio-status-test.cjs && node /tmp/folio-status-test.cjs"
   },
   "devDependencies": {
     "@types/node": "^20.11.30",

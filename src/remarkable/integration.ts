@@ -1,16 +1,19 @@
-import { App, Notice, requestUrl, Setting } from "obsidian";
+import { App, ButtonComponent, Notice, requestUrl, Setting } from "obsidian";
 import { CloudTransport, ReadOnlyCloud, SourceItem, UUID } from "./cloud";
 import {
   AnnotationRepository,
   AnnotationConflict,
 } from "./annotation-repository";
 import { selectBooks } from "./model";
-import { CloudAuthError } from "./cloud";
+import { CloudAuthError, CloudCancelledError } from "./cloud";
+import { SyncSchedule } from "./schedule";
 import { SourceRepository } from "./repository";
 export interface SourceSettings {
   rootFolder: string;
   includeTags: string[];
   syncAnnotations?: boolean;
+  autoSync?: boolean;
+  lastSyncAt?: string;
 }
 interface Secrets {
   getSecret(id: string): string | null;
@@ -31,8 +34,42 @@ const transport: CloudTransport = async (request) => {
 export class RemarkableIntegration {
   private running = false;
   private disposed = false;
+  private folderRequest?: AbortController;
+  private folderStatus = "";
+  private settingsContainer?: HTMLElement;
+  private folderStatusElement?: HTMLElement;
+  private schedule: SyncSchedule;
+  private configurationTimer?: ReturnType<typeof setTimeout>;
+  private syncRequest?: AbortController;
+  private syncStatus = "";
+  private syncStatusElement?: HTMLElement;
+  private syncCancelButton?: ButtonComponent;
+  private syncRefreshButton?: ButtonComponent;
+  private setSyncStatus(value: string): void {
+    this.syncStatus = value;
+    this.syncStatusElement?.setText(value);
+  }
+  start(): void {
+    if (!this.disposed) this.schedule.start();
+  }
+  private async sourceSettingsChanged(): Promise<void> {
+    this.settings.lastSyncAt = undefined;
+    this.syncRequest?.abort();
+    await this.save();
+    if (this.configurationTimer) clearTimeout(this.configurationTimer);
+    this.configurationTimer = setTimeout(
+      () => void this.schedule.check(true),
+      1000,
+    );
+  }
   dispose(): void {
     this.disposed = true;
+    this.schedule.stop();
+    if (this.configurationTimer) clearTimeout(this.configurationTimer);
+    this.folderRequest?.abort();
+    this.syncRequest?.abort();
+    this.settingsContainer = undefined;
+    this.folderStatusElement = undefined;
     this.folders = [];
   }
   private folders: SourceItem[] = [];
@@ -43,11 +80,36 @@ export class RemarkableIntegration {
     private settings: SourceSettings,
     private save: () => Promise<void>,
     private libraryFolder: () => string,
+    private discoverFolders?: (
+      signal: AbortSignal,
+      progress: (done: number, total: number) => void,
+    ) => Promise<import("./cloud").Catalog>,
   ) {
+    this.schedule = new SyncSchedule(
+      () => {
+        let connected = false;
+        try {
+          connected =
+            this.settings.autoSync !== false &&
+            UUID.test(this.settings.rootFolder) &&
+            !!this.secrets().getSecret(SECRET);
+        } catch {
+          /* Missing host storage is surfaced by manual Connect/Refresh. */
+        }
+        return {
+          enabled: this.settings.autoSync !== false,
+          ready:
+            !this.disposed && UUID.test(this.settings.rootFolder) && connected,
+          busy: this.running,
+          lastSyncAt: this.settings.lastSyncAt,
+        };
+      },
+      () => this.refresh(true),
+    );
     this.annotations = new AnnotationRepository(
       this.app,
       "Books/Annotations",
-      () => !this.disposed,
+      () => !this.disposed && !this.syncRequest?.signal.aborted,
     );
   }
   private secrets(): Secrets {
@@ -62,35 +124,53 @@ export class RemarkableIntegration {
       );
     return store;
   }
-  private client(): ReadOnlyCloud {
+  private client(signal?: AbortSignal): ReadOnlyCloud {
     const token = this.secrets().getSecret(SECRET);
     if (!token)
       throw new Error(
         "Connect a reMarkable device token in Folio settings first.",
       );
-    return new ReadOnlyCloud(async (request) => {
-      if (this.disposed) throw new Error("Connection closed.");
-      return transport(request);
-    }, token);
+    return new ReadOnlyCloud(
+      async (request) => {
+        if (this.disposed) throw new Error("Connection closed.");
+        return transport(request);
+      },
+      token,
+      signal,
+    );
   }
-  async refresh(): Promise<void> {
-    if (this.running) {
-      new Notice("Folio: a reMarkable refresh is already running.");
-      return;
+  async refresh(background = false): Promise<boolean> {
+    if (this.running || this.disposed) {
+      if (!background && !this.disposed)
+        new Notice("Folio: a reMarkable refresh is already running.");
+      return false;
     }
     this.running = true;
+    const controller = new AbortController();
+    this.syncRequest = controller;
+    let timedOut = false;
+    const deadline = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 10 * 60000);
+    this.syncCancelButton?.setDisabled(false);
+    this.syncRefreshButton?.setDisabled(true);
+    this.setSyncStatus("Connecting to reMarkable…");
     this.annotationIssues = [];
     try {
       if (!UUID.test(this.settings.rootFolder))
         throw new Error("Select a reMarkable source folder in Folio settings.");
-      const client = this.client();
-      const catalog = await client.catalog();
-      if (this.disposed) return;
+      const client = this.client(controller.signal);
+      const catalog = await client.catalog((done, total) =>
+        this.setSyncStatus(`Reading catalog metadata: ${done} of ${total}`),
+      );
+      if (this.disposed) return false;
       const repository = new SourceRepository(
         this.app,
         this.libraryFolder,
-        () => !this.disposed,
+        () => !this.disposed && !controller.signal.aborted,
       );
+      this.setSyncStatus("Updating local book properties…");
       const report = await repository.apply(
         catalog,
         this.settings.rootFolder,
@@ -105,12 +185,18 @@ export class RemarkableIntegration {
       };
       if (this.settings.syncAnnotations !== false) {
         const importer = this.annotations;
-        for (const book of selectBooks(
+        const selected = selectBooks(
           catalog.items,
           this.settings.rootFolder,
           this.settings.includeTags,
-        )) {
-          if (this.disposed) return;
+        );
+        let completed = 0;
+        for (const book of selected) {
+          if (controller.signal.aborted) throw new CloudCancelledError();
+          this.setSyncStatus(
+            `Syncing annotations: ${++completed} of ${selected.length}`,
+          );
+          if (this.disposed) return false;
           const card = repository.applied.get(book.item.id);
           if (!card) continue;
           try {
@@ -122,7 +208,11 @@ export class RemarkableIntegration {
             );
             annotations[state]++;
           } catch (error) {
-            if (error instanceof CloudAuthError) throw error;
+            if (
+              error instanceof CloudAuthError ||
+              error instanceof CloudCancelledError
+            )
+              throw error;
             if (error instanceof AnnotationConflict) annotations.conflicts++;
             else annotations.failed++;
             this.annotationIssues.push({
@@ -135,19 +225,38 @@ export class RemarkableIntegration {
           }
         }
       }
+      if (controller.signal.aborted) throw new CloudCancelledError();
+      this.settings.lastSyncAt = new Date().toISOString();
+      await this.save();
+      this.setSyncStatus(
+        `Refresh complete. ${report.created} added, ${report.updated} updated; ${report.failed + annotations.failed} failed, ${report.conflicts + annotations.conflicts} conflicts.`,
+      );
       new Notice(
         `Folio reMarkable: ${report.created} added, ${report.updated} updated, ${report.unchanged} unchanged, ${report.conflicts} conflicts, ${report.failed} failed. Annotations: ${annotations.updated} updated, ${annotations.unchanged} unchanged, ${annotations.empty} empty, ${annotations.conflicts} conflicts, ${annotations.failed} failed.`,
         12000,
       );
+      return true;
     } catch (error) {
-      new Notice(
-        error instanceof Error ? error.message : "reMarkable refresh failed.",
-      );
+      if (this.disposed) return false;
+      const message = timedOut
+        ? "reMarkable refresh timed out. Completed local changes were preserved."
+        : error instanceof Error
+          ? error.message
+          : "reMarkable refresh failed.";
+      this.setSyncStatus(message);
+      new Notice(message);
+      return false;
     } finally {
+      clearTimeout(deadline);
+      if (this.syncRequest === controller) this.syncRequest = undefined;
       this.running = false;
+      this.syncCancelButton?.setDisabled(true);
+      this.syncRefreshButton?.setDisabled(false);
     }
   }
+
   display(container: HTMLElement): void {
+    this.settingsContainer = container;
     container.createEl("h3", { text: "reMarkable Cloud" });
     container.createEl("p", {
       text: "Import book catalog entries, reading positions and optional annotations. Book files are never downloaded. Handwriting stays local as SVG without a book background or OCR.",
@@ -170,6 +279,7 @@ export class RemarkableIntegration {
           try {
             new ReadOnlyCloud(transport, credential);
             this.secrets().setSecret(SECRET, credential);
+            void this.sourceSettingsChanged();
             credential = "";
             this.displayFresh(container);
             new Notice("reMarkable token saved.");
@@ -210,6 +320,7 @@ export class RemarkableIntegration {
               crypto.randomUUID(),
             );
             secrets.setSecret(SECRET, token);
+            await this.sourceSettingsChanged();
             code = "";
             this.displayFresh(container);
             new Notice("reMarkable connected.");
@@ -224,62 +335,112 @@ export class RemarkableIntegration {
           }
         }),
       );
+    let cancelLoading: ButtonComponent | undefined;
+    const status = container.createDiv({
+      attr: { role: "status", "aria-live": "polite" },
+    });
+    this.folderStatusElement = status;
+    status.setText(this.folderStatus);
     new Setting(container)
       .setName("Source folder")
       .setDesc(
-        "Choose a folder after loading the catalog, or enter its UUID. Includes nested folders; trash is excluded.",
+        "Choose the folder to sync. Nested folders are included; trash is excluded.",
       )
-      .addText((t) =>
-        t
-          .setValue(this.settings.rootFolder)
-          .setPlaceholder("Folder UUID")
-          .onChange(async (v) => {
-            if (!v.trim() || UUID.test(v.trim())) {
-              this.settings.rootFolder = v.trim();
-              await this.save();
+      .addDropdown((d) => {
+        d.selectEl.setAttribute("aria-label", "Source folder");
+        d.selectEl.style.maxWidth = "260px";
+        d.addOption(
+          "",
+          this.folders.length ? "Select a folder" : "Load folders first",
+        );
+        const byID = new Map(this.folders.map((folder) => [folder.id, folder]));
+        const path = (folder: SourceItem): string => {
+          const parts: string[] = [];
+          const seen = new Set<string>();
+          let current: SourceItem | undefined = folder;
+          while (current && !seen.has(current.id)) {
+            seen.add(current.id);
+            parts.unshift(
+              typeof current.metadata.visibleName === "string"
+                ? current.metadata.visibleName
+                : "Untitled folder",
+            );
+            current = byID.get(String(current.metadata.parent));
+          }
+          return parts.join(" / ");
+        };
+        for (const folder of [...this.folders].sort((a, b) =>
+          path(a).localeCompare(path(b)),
+        ))
+          d.addOption(folder.id, path(folder));
+        if (this.settings.rootFolder && !byID.has(this.settings.rootFolder))
+          d.addOption(this.settings.rootFolder, "Saved folder — load names");
+        d.setValue(this.settings.rootFolder)
+          .setDisabled(!this.folders.length && !this.settings.rootFolder)
+          .onChange(async (value) => {
+            this.settings.rootFolder = value;
+            await this.sourceSettingsChanged();
+          });
+      })
+      .addButton((b) =>
+        b
+          .setButtonText(this.folderRequest ? "Loading…" : "Load folders")
+          .setDisabled(!!this.folderRequest)
+          .onClick(async () => {
+            if (this.folderRequest) return;
+            const controller = new AbortController();
+            this.folderRequest = controller;
+            b.setDisabled(true).setButtonText("Loading…");
+            cancelLoading?.setDisabled(false);
+            let timedOut = false;
+            const timer = setTimeout(() => {
+              timedOut = true;
+              controller.abort();
+            }, 120000);
+            this.folderStatus = "Connecting to reMarkable…";
+            this.folderStatusElement?.setText(this.folderStatus);
+            try {
+              const progress = (done: number, total: number) => {
+                if (this.disposed) return;
+                this.folderStatus = `Checking folder metadata: ${done} of ${total}`;
+                this.folderStatusElement?.setText(this.folderStatus);
+              };
+              const catalog = await (this.discoverFolders
+                ? this.discoverFolders(controller.signal, progress)
+                : this.client(controller.signal).folders(progress));
+              if (this.disposed || controller.signal.aborted) return;
+              this.folders = catalog.items;
+              this.folderStatus = catalog.complete
+                ? this.folders.length
+                  ? `Loaded ${this.folders.length} folders.`
+                  : "No available folders found."
+                : `Loaded ${this.folders.length} folders; ${catalog.failed.length} items failed. Retry to get a complete folder list.`;
+            } catch (error) {
+              if (this.disposed) return;
+              this.folderStatus = timedOut
+                ? "Folder loading timed out. Retry the request."
+                : controller.signal.aborted
+                  ? "Folder loading cancelled."
+                  : error instanceof Error
+                    ? error.message
+                    : "Could not load folders.";
+            } finally {
+              clearTimeout(timer);
+              if (this.folderRequest === controller)
+                this.folderRequest = undefined;
+              b.setDisabled(false).setButtonText("Load folders");
+              cancelLoading?.setDisabled(true);
+              if (!this.disposed) this.displayFresh(container);
             }
           }),
       )
-      .addButton((b) =>
-        b.setButtonText("Load folders").onClick(async () => {
-          b.setDisabled(true);
-          try {
-            const catalog = await this.client().catalog();
-            this.folders = catalog.items.filter(
-              (i) =>
-                i.metadata.type === "CollectionType" &&
-                i.metadata.deleted !== true &&
-                i.metadata.parent !== "trash",
-            );
-            this.displayFresh(container);
-            if (!catalog.complete)
-              new Notice(
-                "Some reMarkable items could not be loaded. Refresh again before syncing.",
-              );
-          } catch (error) {
-            new Notice(
-              error instanceof Error
-                ? error.message
-                : "Could not load folders.",
-            );
-          } finally {
-            b.setDisabled(false);
-          }
-        }),
-      );
-    if (this.folders.length)
-      new Setting(container).setName("Available folders").addDropdown((d) => {
-        d.addOption("", "Select a folder");
-        for (const folder of this.folders)
-          d.addOption(
-            folder.id,
-            `${String(folder.metadata.visibleName)} · ${folder.id}`,
-          );
-        d.setValue(this.settings.rootFolder).onChange(async (v) => {
-          this.settings.rootFolder = v;
-          await this.save();
-        });
+      .addButton((b) => {
+        cancelLoading = b;
+        b.setButtonText("Cancel")
+          .setDisabled(!this.folderRequest)
+          .onClick(() => this.folderRequest?.abort());
       });
+
     new Setting(container)
       .setName("Optional tags")
       .setDesc(
@@ -295,9 +456,25 @@ export class RemarkableIntegration {
                 .filter(Boolean),
             ),
           ];
-          await this.save();
+          await this.sourceSettingsChanged();
         }),
       );
+    new Setting(container)
+      .setName("Automatic sync")
+      .setDesc(
+        "Refresh on vault open and every 6 hours while Obsidian is open. New books, positions and annotations sync without pressing Refresh now.",
+      )
+      .addToggle((t) =>
+        t.setValue(this.settings.autoSync !== false).onChange(async (value) => {
+          this.settings.autoSync = value;
+          await this.save();
+          if (value) void this.schedule.check(true);
+        }),
+      );
+    if (this.settings.lastSyncAt)
+      container.createEl("p", {
+        text: `Last refresh: ${new Date(this.settings.lastSyncAt).toLocaleString()}`,
+      });
     new Setting(container)
       .setName("Sync annotations")
       .setDesc(
@@ -308,7 +485,7 @@ export class RemarkableIntegration {
           .setValue(this.settings.syncAnnotations !== false)
           .onChange(async (value) => {
             this.settings.syncAnnotations = value;
-            await this.save();
+            await this.sourceSettingsChanged();
           }),
       );
     if (this.annotationIssues.length) {
@@ -325,17 +502,35 @@ export class RemarkableIntegration {
     new Setting(container)
       .setName("Refresh source catalog")
       .setDesc(
-        "Keeps manual status, rating, metadata, covers and personal notes. A 100% position never marks a book Finished.",
+        "Initial status follows the first position. Later progress can start To read books; Finished, Paused and Abandoned stay unchanged. Personal notes and metadata are preserved.",
       )
-      .addButton((b) =>
-        b.setButtonText("Refresh now").onClick(async () => {
-          await this.refresh();
-          this.displayFresh(container);
-        }),
-      );
+      .addButton((b) => {
+        this.syncRefreshButton = b;
+        b.setButtonText("Refresh now")
+          .setDisabled(this.running)
+          .onClick(async () => {
+            await this.refresh();
+            this.displayFresh(container);
+          });
+      })
+      .addButton((b) => {
+        this.syncCancelButton = b;
+        b.setButtonText("Cancel refresh")
+          .setDisabled(!this.running)
+          .onClick(() => this.syncRequest?.abort());
+      });
+    this.syncStatusElement = container.createDiv({
+      attr: { role: "status", "aria-live": "polite" },
+    });
+    this.syncStatusElement.setText(this.syncStatus);
   }
   private displayFresh(container: HTMLElement): void {
-    container.empty();
-    this.display(container);
+    if (this.disposed) return;
+    const target = this.settingsContainer?.isConnected
+      ? this.settingsContainer
+      : container;
+    if (!target.isConnected) return;
+    target.empty();
+    this.display(target);
   }
 }

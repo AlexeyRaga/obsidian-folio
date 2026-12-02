@@ -71,7 +71,10 @@ export function applyUserPatch(p: Properties, patch: UserPatch): void {
       (patch.rating * 2) % 1)
   )
     throw new Error("Invalid rating");
-  if (patch.status !== undefined) p.status = patch.status;
+  if (patch.status !== undefined) {
+    p.status = patch.status;
+    p["status-source"] = "manual";
+  }
   if (patch.rating === null) delete p.rating;
   else if (patch.rating !== undefined) p.rating = patch.rating;
   if (patch.liked !== undefined) p.liked = patch.liked;

@@ -1,0 +1,16 @@
+{
+  "version": "0.5.3",
+  "environment": "owner-authorized primary vault",
+  "sourceBooks": 163,
+  "uniqueSourceUUIDs": 163,
+  "positions": 163,
+  "linkedAnnotationNotes": 3,
+  "emptyAnnotationSnapshots": 160,
+  "failed": 0,
+  "conflicts": 0,
+  "autoTimerActive": true,
+  "successfulCheckpoint": true,
+  "localPdfEpubFiles": 0,
+  "offlineChecks": 155,
+  "privatePayloadsExported": false
+}

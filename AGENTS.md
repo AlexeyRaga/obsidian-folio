@@ -20,7 +20,7 @@ Build Folio: an independent book adaptation of Obsidian Reel with the same recog
 - No automatic OCR, paid service, subscription or external upload of handwriting. Keep annotations local unless explicitly authorized otherwise.
 - Never print or commit tokens, provider keys, existing plugin settings blobs, user notes or full catalog exports. Reference code is supplied without `data.json`. Do not copy Reel's credentials or migrate unrelated settings.
 - A remote document UUID identifies a device document. Catalog work IDs and edition IDs are different identities. Do not merge by title. Handle multiple device copies of a work explicitly and make ambiguous matches selectable.
-- Read manual book status independently from the device position. 100% does not automatically mean Finished; a first-page position does not prove Reading. Never infer a reading session from a position snapshot.
+- Owner-approved later status policy: classify a new/unset/default card only on its first valid progress snapshot: 0% To read, 0<position<100% Reading, 100% Finished. Preserve explicit existing/manual/unknown states on initial classification. Subsequently only a 0-to-positive position transition may promote To read to Reading (even 0-to-100 means Reading); never auto-finish later or overwrite Finished/Paused/Abandoned. Persist initialization/provenance in properties. Never invent dates or reading sessions from snapshots.
 - Preserve user note bodies, links, ratings, lists, covers and manually edited metadata. Use Obsidian frontmatter APIs; keep unknown properties. Deleting/moving a source book must not delete its note.
 
 ## Migration and verification

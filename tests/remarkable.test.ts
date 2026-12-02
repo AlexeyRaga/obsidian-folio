@@ -251,7 +251,7 @@ async function main() {
       complete: false,
     });
   });
-  await test("A rejected session stops at the first item instead of failing the entire catalog repeatedly", async () => {
+  await test("A rejected session stops the bounded catalog workers without scanning the remaining account", async () => {
     let calls = 0;
     const cloud = new ReadOnlyCloud(async (request) => {
       calls++;
@@ -273,7 +273,7 @@ async function main() {
       return { status: 401, text: "PRIVATE_SESSION" };
     }, "synthetic-token");
     await assert.rejects(() => cloud.catalog(), /authentication expired/);
-    assert.equal(calls, 4);
+    assert.equal(calls, 5);
   });
   await test("Oversized metadata is rejected before its payload is requested", async () => {
     const requested: string[] = [];
@@ -303,6 +303,176 @@ async function main() {
     }, "synthetic-token");
     assert.equal((await cloud.catalog()).failed.length, 1);
     assert.ok(!requested.includes(`${id(2)}.metadata`));
+  });
+  await test("Folder discovery reads metadata only, bounds parallelism and reports progress", async () => {
+    const refs = Array.from({ length: 8 }, (_, i) => ({
+      id: id(i + 1),
+      hash: hash(i + 100),
+    }));
+    let active = 0,
+      max = 0;
+    const progress: number[] = [];
+    const cloud = new ReadOnlyCloud(async (request) => {
+      if (request.url.endsWith("/user/new"))
+        return { status: 200, text: "session" };
+      if (request.url.endsWith("/root"))
+        return {
+          status: 200,
+          text: JSON.stringify({ hash: hash(99), schemaVersion: 3 }),
+        };
+      if (request.headers["rm-filename"] === "root.docSchema")
+        return { status: 200, text: raw(refs) };
+      active++;
+      max = Math.max(max, active);
+      await new Promise((r) => setTimeout(r, 2));
+      active--;
+      const name = request.headers["rm-filename"];
+      const index = refs.findIndex(
+        (ref) =>
+          name === ref.id + ".docSchema" || name === ref.id + ".metadata",
+      );
+      assert.ok(index >= 0, "Only indexes and metadata may be requested");
+      if (name.endsWith(".docSchema"))
+        return {
+          status: 200,
+          text: raw([
+            { id: refs[index].id + ".metadata", hash: hash(index + 200) },
+            { id: refs[index].id + ".content", hash: hash(index + 300) },
+            { id: refs[index].id + ".pdf", hash: hash(index + 400) },
+          ]),
+        };
+      const parent =
+        index === 0 ? "" : index === 2 ? "trash" : index === 3 ? id(3) : id(1);
+      return {
+        status: 200,
+        text: JSON.stringify({
+          type: index < 4 ? "CollectionType" : "DocumentType",
+          parent,
+          visibleName: "Synthetic folder",
+        }),
+      };
+    }, "synthetic-token");
+    const result = await cloud.folders((done, total) => {
+      assert.equal(total, 8);
+      progress.push(done);
+    });
+    assert.equal(result.complete, true);
+    assert.deepEqual(result.items.map((i) => i.id).sort(), [id(1), id(2)]);
+    assert.ok(max > 1 && max <= 6);
+    assert.equal(progress[0], 0);
+    assert.equal(progress[progress.length - 1], 8);
+  });
+  await test("Cancelling a stalled folder request finishes without waiting for transport", async () => {
+    const controller = new AbortController();
+    const started = Date.now();
+    const cloud = new ReadOnlyCloud(
+      async (request) =>
+        request.url.endsWith("/user/new")
+          ? { status: 200, text: "session" }
+          : new Promise(() => {}),
+      "synthetic-token",
+      controller.signal,
+    );
+    const pending = cloud.folders();
+    setTimeout(() => controller.abort(), 10);
+    await assert.rejects(() => pending, /cancelled/);
+    assert.ok(Date.now() - started < 1000);
+  });
+  await test("Full catalog refresh also bounds concurrent requests and reports all completed items", async () => {
+    const refs = Array.from({ length: 12 }, (_, i) => ({
+      id: id(i + 1),
+      hash: hash(i + 100),
+    }));
+    let active = 0,
+      max = 0,
+      done = 0;
+    const cloud = new ReadOnlyCloud(async (request) => {
+      if (request.url.endsWith("/user/new"))
+        return { status: 200, text: "session" };
+      if (request.url.endsWith("/root"))
+        return {
+          status: 200,
+          text: JSON.stringify({ hash: hash(99), schemaVersion: 3 }),
+        };
+      if (request.headers["rm-filename"] === "root.docSchema")
+        return { status: 200, text: raw(refs) };
+      active++;
+      max = Math.max(max, active);
+      await new Promise((r) => setTimeout(r, 1));
+      active--;
+      const name = request.headers["rm-filename"];
+      const index = refs.findIndex((ref) => name.startsWith(ref.id));
+      assert.ok(index >= 0);
+      if (name.endsWith(".docSchema"))
+        return {
+          status: 200,
+          text: raw([
+            { id: refs[index].id + ".metadata", hash: hash(index + 200) },
+            { id: refs[index].id + ".content", hash: hash(index + 300) },
+          ]),
+        };
+      return {
+        status: 200,
+        text: JSON.stringify(
+          name.endsWith(".content") ? book(2).content : book(2).metadata,
+        ),
+      };
+    }, "synthetic-token");
+    const result = await cloud.catalog((completed, total) => {
+      done = completed;
+      assert.equal(total, 12);
+    });
+    assert.equal(result.items.length, 12);
+    assert.equal(result.complete, true);
+    assert.equal(done, 12);
+    assert.ok(max > 1 && max <= 6);
+  });
+  await test("Folders without content metadata are valid catalog parents, not sync failures", async () => {
+    const cloud = new ReadOnlyCloud(async (request) => {
+      if (request.url.endsWith("/user/new"))
+        return { status: 200, text: "session" };
+      if (request.url.endsWith("/root"))
+        return {
+          status: 200,
+          text: JSON.stringify({ hash: hash(99), schemaVersion: 3 }),
+        };
+      if (request.headers["rm-filename"] === "root.docSchema")
+        return { status: 200, text: raw([{ id: id(1), hash: hash(1) }]) };
+      if (request.headers["rm-filename"] === id(1) + ".docSchema")
+        return {
+          status: 200,
+          text: raw([{ id: id(1) + ".metadata", hash: hash(2) }]),
+        };
+      assert.equal(request.headers["rm-filename"], id(1) + ".metadata");
+      return { status: 200, text: JSON.stringify(folder(1).metadata) };
+    }, "synthetic-token");
+    const result = await cloud.catalog();
+    assert.equal(result.complete, true);
+    assert.equal(result.failed.length, 0);
+    assert.deepEqual(result.items[0].content, {});
+    assert.equal(selectBooks([...result.items, book(2)], id(1)).length, 1);
+  });
+  await test("A document missing content metadata remains a failure instead of being silently accepted", async () => {
+    const cloud = new ReadOnlyCloud(async (request) => {
+      if (request.url.endsWith("/user/new"))
+        return { status: 200, text: "session" };
+      if (request.url.endsWith("/root"))
+        return {
+          status: 200,
+          text: JSON.stringify({ hash: hash(99), schemaVersion: 3 }),
+        };
+      if (request.headers["rm-filename"] === "root.docSchema")
+        return { status: 200, text: raw([{ id: id(2), hash: hash(1) }]) };
+      if (request.headers["rm-filename"] === id(2) + ".docSchema")
+        return {
+          status: 200,
+          text: raw([{ id: id(2) + ".metadata", hash: hash(2) }]),
+        };
+      return { status: 200, text: JSON.stringify(book(2).metadata) };
+    }, "synthetic-token");
+    const result = await cloud.catalog();
+    assert.equal(result.complete, false);
+    assert.deepEqual(result.failed, [id(2)]);
   });
   const files = new Map<
     string,
@@ -353,6 +523,10 @@ async function main() {
   await test("Same titles remain separate UUID cards and repeat sync has no writes", async () => {
     const repo = new SourceRepository(app, () => "Books/Library");
     assert.equal((await repo.apply(catalog, id(1), [])).created, 2);
+    assert.ok(
+      [...files.values()].every((file) => file.props.status === "Finished"),
+      "First valid 100% position classifies a new default card as Finished",
+    );
     const before = writes;
     assert.equal((await repo.apply(catalog, id(1), [])).unchanged, 2);
     assert.equal(writes, before);
@@ -437,6 +611,16 @@ async function main() {
       /unavailable/,
     );
     assert.equal(writes, before);
+  });
+  await test("Source refresh preserves an intentionally unset status on an existing card", async () => {
+    const f = [...files.values()][0];
+    delete f.props.status;
+    await new SourceRepository(app, () => "Books/Library").apply(
+      catalog,
+      id(1),
+      [],
+    );
+    assert.equal(f.props.status, undefined);
   });
   console.log(`${passed} reMarkable tests passed`);
 }

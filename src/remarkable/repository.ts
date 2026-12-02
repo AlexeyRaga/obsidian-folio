@@ -1,6 +1,7 @@
 import { App, normalizePath, TFile } from "obsidian";
 import { Properties } from "../books";
 import { Catalog } from "./cloud";
+import { readingStatusPatch } from "./status";
 import { selectBooks, sourceProperties } from "./model";
 export interface SyncSummary {
   created: number;
@@ -66,6 +67,7 @@ export class SourceRepository {
             )?.frontmatter;
             const desired = {
               ...values,
+              ...readingStatusPatch(current || {}, book.position),
               "remarkable-position-stale": !book.position,
             };
             if (
@@ -87,7 +89,11 @@ export class SourceRepository {
                   throw new Error("reMarkable refresh cancelled.");
                 if (p.type !== "book" || p["remarkable-uuid"] !== book.item.id)
                   throw new Error("Source identity changed.");
-                for (const [key, value] of Object.entries(values))
+                const patch = {
+                  ...values,
+                  ...readingStatusPatch(p, book.position),
+                };
+                for (const [key, value] of Object.entries(patch))
                   if (JSON.stringify(p[key]) !== JSON.stringify(value)) {
                     p[key] = value;
                     changed = true;
@@ -119,10 +125,13 @@ export class SourceRepository {
                 : "Untitled book";
             const p: Properties = {
               type: "book",
+              status: "To read",
+              "status-source": "default",
               title,
               ...values,
               "remarkable-position-stale": !book.position,
             };
+            Object.assign(p, readingStatusPatch(p, book.position));
             const frontmatter = Object.entries(p)
               .filter(([, v]) => v !== undefined)
               .map(([k, v]) => `${k}: ${JSON.stringify(v)}`)

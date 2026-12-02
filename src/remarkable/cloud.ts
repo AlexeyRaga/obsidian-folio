@@ -84,11 +84,17 @@ export class CloudAuthError extends Error {
     );
   }
 }
+export class CloudCancelledError extends Error {
+  constructor() {
+    super("reMarkable request cancelled.");
+  }
+}
 export class ReadOnlyCloud {
   private session?: string;
   constructor(
     private transport: CloudTransport,
     private deviceToken: string,
+    private signal?: AbortSignal,
   ) {
     token(deviceToken);
   }
@@ -97,9 +103,15 @@ export class ReadOnlyCloud {
     limit = LIMIT,
   ): Promise<CloudResponse> {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancel: (() => void) | undefined;
+    if (this.signal?.aborted) throw new CloudCancelledError();
     try {
       const response = await Promise.race([
         this.transport(request),
+        new Promise<never>((_, reject) => {
+          cancel = () => reject(new CloudCancelledError());
+          this.signal?.addEventListener("abort", cancel, { once: true });
+        }),
         new Promise<never>((_, reject) => {
           timer = setTimeout(() => reject(new Error()), 20000);
         }),
@@ -117,12 +129,17 @@ export class ReadOnlyCloud {
       return response;
     } catch (error) {
       // Never propagate provider bodies, headers, URLs or transport exceptions.
-      if (error instanceof CloudAuthError) throw error;
+      if (
+        error instanceof CloudAuthError ||
+        error instanceof CloudCancelledError
+      )
+        throw error;
       throw new Error(
         "reMarkable request failed or exceeded its limits. Retry the refresh.",
       );
     } finally {
       if (timer) clearTimeout(timer);
+      if (cancel) this.signal?.removeEventListener("abort", cancel);
     }
   }
   private async request(request: CloudRequest): Promise<string> {
@@ -187,7 +204,7 @@ export class ReadOnlyCloud {
   ): Promise<AnnotationSnapshot> {
     if (
       !UUID.test(item.id) ||
-      pageIDs.length > 2000 ||
+      pageIDs.length > 100000 ||
       pageIDs.some((p) => !UUID.test(p))
     )
       throw new Error("Invalid annotation identity.");
@@ -200,6 +217,7 @@ export class ReadOnlyCloud {
       })
       .sort((a, b) => a.id.localeCompare(b.id));
     if (
+      new Set(files.map((file) => file.pageID)).size > 2000 ||
       files.length > 6000 ||
       files.some((f) => f.size > 16 * 1024 * 1024) ||
       files.reduce((sum, f) => sum + f.size, 0) > 64 * 1024 * 1024
@@ -208,7 +226,7 @@ export class ReadOnlyCloud {
     // Include order and parser version: reorder/delete/visibility changes invalidate the snapshot.
     const signature = await digest(
       JSON.stringify([
-        "folio-annotations-v1",
+        "folio-annotations-v2",
         pageIDs,
         files.map((f) => [f.id, f.hash]),
       ]),
@@ -257,7 +275,10 @@ export class ReadOnlyCloud {
       JSON.parse(await this.get(`/sync/v3/files/${entry.hash}`, entry.id)),
     );
   }
-  async catalog(): Promise<Catalog> {
+  /** Folder discovery never reads document content or annotations. */
+  async folders(
+    onProgress: (done: number, total: number) => void = () => {},
+  ): Promise<Catalog> {
     const root = object(JSON.parse(await this.get("/sync/v4/root")));
     if (
       typeof root.hash !== "string" ||
@@ -267,29 +288,129 @@ export class ReadOnlyCloud {
       throw new Error("Unsupported reMarkable root metadata.");
     const refs = await this.index("root", root.hash);
     const result: Catalog = { items: [], failed: [], complete: true };
-    // Deliberately sequential: bounded requests and no full account export in plugin settings.
-    for (const ref of refs) {
-      if (!UUID.test(ref.id)) {
-        result.complete = false;
-        continue;
+    let cursor = 0,
+      done = 0;
+    let fatal: unknown;
+    onProgress(0, refs.length);
+    const worker = async () => {
+      while (cursor < refs.length && !fatal) {
+        const ref = refs[cursor++];
+        try {
+          if (!UUID.test(ref.id)) throw new Error("Invalid source identity.");
+          const entries = await this.index(ref.id, ref.hash);
+          const meta = entries.find((e) => e.id === `${ref.id}.metadata`);
+          if (!meta) throw new Error("Missing source metadata.");
+          const metadata = await this.metadata(meta, ref.id, "metadata");
+          if (metadata.type === "CollectionType")
+            result.items.push({
+              id: ref.id,
+              hash: ref.hash,
+              metadata,
+              content: {},
+            });
+        } catch (error) {
+          if (
+            error instanceof CloudAuthError ||
+            error instanceof CloudCancelledError
+          ) {
+            fatal = error;
+            return;
+          }
+          result.failed.push(ref.id);
+          result.complete = false;
+        } finally {
+          onProgress(++done, refs.length);
+        }
       }
-      try {
-        const entries = await this.index(ref.id, ref.hash);
-        const meta = entries.find((e) => e.id === `${ref.id}.metadata`);
-        const content = entries.find((e) => e.id === `${ref.id}.content`);
-        if (!meta || !content) throw new Error();
-        result.items.push({
-          id: ref.id,
-          hash: ref.hash,
-          metadata: await this.metadata(meta, ref.id, "metadata"),
-          content: await this.metadata(content, ref.id, "content"),
-        });
-      } catch (error) {
-        if (error instanceof CloudAuthError) throw error;
-        result.failed.push(ref.id);
-        result.complete = false;
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(6, refs.length) }, () => worker()),
+    );
+    if (fatal) throw fatal;
+    // Hide trash descendants and incomplete/cyclic folder chains, not just direct trash children.
+    const byID = new Map(result.items.map((item) => [item.id, item]));
+    result.items = result.items.filter((item) => {
+      const seen = new Set<string>();
+      let current: SourceItem | undefined = item;
+      while (current) {
+        if (current.metadata.deleted === true || seen.has(current.id))
+          return false;
+        seen.add(current.id);
+        const parent = current.metadata.parent;
+        if (parent === "") return true;
+        if (typeof parent !== "string" || parent === "trash") return false;
+        current = byID.get(parent);
+        if (!current) return false;
       }
-    }
+      return false;
+    });
+    return result;
+  }
+  async catalog(
+    onProgress: (done: number, total: number) => void = () => {},
+  ): Promise<Catalog> {
+    const root = object(JSON.parse(await this.get("/sync/v4/root")));
+    if (
+      typeof root.hash !== "string" ||
+      !HASH.test(root.hash) ||
+      ![3, 4].includes(Number(root.schemaVersion))
+    )
+      throw new Error("Unsupported reMarkable root metadata.");
+    const refs = await this.index("root", root.hash);
+    const result: Catalog = { items: [], failed: [], complete: true };
+    let cursor = 0,
+      done = 0;
+    let fatal: unknown;
+    onProgress(0, refs.length);
+    const worker = async () => {
+      while (cursor < refs.length && !fatal) {
+        const ref = refs[cursor++];
+        try {
+          if (!UUID.test(ref.id)) throw new Error("Invalid source identity.");
+          const entries = await this.index(ref.id, ref.hash);
+          if (fatal) return;
+          const meta = entries.find((e) => e.id === `${ref.id}.metadata`),
+            content = entries.find((e) => e.id === `${ref.id}.content`);
+          if (!meta) throw new Error("Missing source metadata.");
+          const metadata = await this.metadata(meta, ref.id, "metadata");
+          if (fatal) return;
+          if (metadata.type === "TemplateType") continue;
+          if (
+            metadata.type !== "CollectionType" &&
+            metadata.type !== "DocumentType"
+          )
+            throw new Error("Unsupported catalog entry type.");
+          if (!content && metadata.type === "DocumentType")
+            throw new Error("Missing document content metadata.");
+          // An untagged folder can legitimately have only .metadata in Cloud.
+          const data = content
+            ? await this.metadata(content, ref.id, "content")
+            : {};
+          result.items.push({
+            id: ref.id,
+            hash: ref.hash,
+            metadata,
+            content: data,
+          });
+        } catch (error) {
+          if (
+            error instanceof CloudAuthError ||
+            error instanceof CloudCancelledError
+          ) {
+            fatal = error;
+            return;
+          }
+          result.failed.push(ref.id);
+          result.complete = false;
+        } finally {
+          onProgress(++done, refs.length);
+        }
+      }
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(6, refs.length) }, () => worker()),
+    );
+    if (fatal) throw fatal;
     return result;
   }
 }

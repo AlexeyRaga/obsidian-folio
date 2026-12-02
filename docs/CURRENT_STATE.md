@@ -1,5 +1,7 @@
 # Existing environment and handoff
 
+Update 2026-12-02: the owner explicitly discarded the old local Books library and four old book plugins without backup, then authorized Folio installation and a clean Cloud rebuild. The primary vault now has 163 fresh Folio source cards. Later status-policy instructions seed from the first valid position and permit To read → Reading on later zero-to-positive movement. See PROGRESS.md for current verified state; the sections below describe the historical pre-Folio environment.
+
 Verified locally on 2026-12-01 unless stated otherwise. Re-read actual state before migration: the owner continues editing the library.
 
 ## Paths and installed plugins

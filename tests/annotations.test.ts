@@ -117,7 +117,7 @@ async function main() {
     );
   });
   await test("Unresolved erasers and malformed scene hierarchies fail without inventing ink", async () => {
-    assert.throws(() => inkSvg([{ ...stroke, tool: 6 }]), /eraser/);
+    assert.throws(() => inkSvg([stroke, { ...stroke, tool: 6 }]), /eraser/);
     const blocks = sceneBlocks();
     blocks.push(
       block({
@@ -593,6 +593,71 @@ async function main() {
     assert.ok(!content.slice(info.contentStart).includes("folio-state"));
     assert.ok(!content.slice(info.contentStart).includes("bodyHash"));
     assert.ok(content.includes("<!-- folio-annotations:start -->"));
+  });
+  await test("Eraser-only and empty residual strokes contain no visible ink", async () => {
+    assert.equal(inkSvg([{ ...stroke, tool: 6 }]), undefined);
+    const residual = v5();
+    new DataView(residual.buffer).setInt32(51, 6, true);
+    assert.deepEqual(
+      parseAnnotations([await annotationFile(residual)], [qaID(3)]),
+      [],
+    );
+    assert.equal(
+      inkSvg([
+        { ...stroke, tool: 8 },
+        { ...stroke, tool: 6, points: [] },
+      ]),
+      undefined,
+    );
+    assert.equal(inkSvg([{ ...stroke, tool: 6, points: [] }]), undefined);
+    assert.throws(() => inkSvg([stroke, { ...stroke, tool: 6 }]), /eraser/);
+    assert.throws(
+      () =>
+        inkSvg([
+          { ...stroke, tool: 6, points: [{ ...stroke.points[0], x: NaN }] },
+        ]),
+      /coordinates/,
+    );
+  });
+  await test("Long books without annotation files are empty, not invalid identities", async () => {
+    const pages = Array.from({ length: 3001 }, (_, i) => qaID(i + 10));
+    let requests = 0;
+    const cloud = new ReadOnlyCloud(async (request) => {
+      requests++;
+      return {
+        status: 200,
+        text: request.url.endsWith("/user/new") ? "session" : "3\n",
+      };
+    }, "synthetic-token");
+    const snapshot = await cloud.annotations(item, pages);
+    assert.equal(snapshot.files.length, 0);
+    assert.equal(snapshot.unchanged, false);
+    assert.equal(
+      (await cloud.annotations(item, pages, snapshot.signature)).unchanged,
+      true,
+    );
+    assert.equal(requests, 3);
+  });
+  await test("Annotation page limits apply to marked pages, independently of the book page count", async () => {
+    const pages = Array.from({ length: 2001 }, (_, i) => qaID(i + 10));
+    let downloads = 0;
+    const cloud = new ReadOnlyCloud(async (request) => {
+      if (request.url.endsWith("/user/new"))
+        return { status: 200, text: "session" };
+      if (request.headers["rm-filename"]?.endsWith(".docSchema"))
+        return {
+          status: 200,
+          text:
+            "3\n" +
+            pages
+              .map((page) => `${"a".repeat(64)}:0:${qaID(2)}/${page}.rm:0:1\n`)
+              .join(""),
+        };
+      downloads++;
+      return { status: 200, text: "forbidden" };
+    }, "synthetic-token");
+    await assert.rejects(() => cloud.annotations(item, pages), /limits/);
+    assert.equal(downloads, 0);
   });
   console.log(`${count} annotation tests passed`);
 }

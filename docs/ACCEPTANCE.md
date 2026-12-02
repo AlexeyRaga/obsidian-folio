@@ -20,7 +20,7 @@
 - A newly discovered EPUB/PDF catalog entry under the selected folder creates a card without requesting its EPUB/PDF bytes.
 - Recursive folder membership works without tags; multiple tags use OR with inherited tags. Trash and unrelated folders are excluded.
 - Legacy and modern page order/UUID metadata, zero-based positions, deleted pages, first-page-only positions, malformed timestamps and missing metadata have meaningful tests.
-- Position 100% does not auto-finish; user Finished/Abandoned/Paused states survive later device activity. Re-reading is explicit.
+- First valid progress initializes new/default statuses as 0% To read, intermediate Reading, 100% Finished. Later 100% does not auto-finish; only 0-to-positive may promote To read to Reading. User Finished/Abandoned/Paused and unknown states survive later device activity. Re-reading is explicit.
 - Highlights, typed notes and handwriting attach to the correct UUID and page. Empty/erased pages and hidden layers do not create misleading annotations. No book background/OCR payload is imported.
 - Repeat sync creates no duplicates, does not rewrite unchanged data, and avoids reparsing unchanged annotation data. Partial failures are reported per book without losing successful work.
 - Test instrumentation fails if a provider attempts full EPUB/PDF retrieval. Expired credentials and oversized/malformed annotation files fail safely; logs contain no secrets.

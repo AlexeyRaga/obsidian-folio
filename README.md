@@ -16,7 +16,7 @@ npm run build
 npm run package
 ```
 
-Installable development artifact: `dist/folio-0.5.0.zip`. MIT attribution is included. Do not install into the live library before a reviewed migration/cutover.
+Installable development artifact: `dist/folio-0.5.4.zip`. MIT attribution is included. Do not install into the live library before a reviewed migration/cutover.
 
 ## Isolated verification
 
@@ -64,8 +64,14 @@ The 0.3.0 interface directly adapts Reel’s view/filter/detail/picker structure
 
 `npm run test:ui` checks the fixed test vault after preparing the optional public-book visual fixtures with `node scripts/prepare-visual-fixtures.mjs`. That preparation requests only public catalog metadata/images and writes only the isolated Visual fixture area.
 
-Native source preview (0.5.0): token/code connection through Obsidian SecretStorage,
+Native source preview (0.5.4): token/code connection through Obsidian SecretStorage,
 recursive reMarkable catalog, independent position snapshots, highlights, typed notes
-and local handwriting SVGs. Manual refresh only; authenticated account validation
-and migration are still pending. See
+and local handwriting SVGs. Automatic refresh runs on vault open and every six
+hours while Obsidian is open; manual refresh remains available. The observed 163-book
+library now syncs without errors; uncommon scene formats remain conservative. See
 [connection, schema, verification and limits](docs/REMARKABLE.md).
+
+Status policy: the first valid source position initializes default cards as To read
+at 0%, Reading between 0 and 100%, or Finished at 100%. Later zero-to-positive
+movement only promotes To read to Reading; it does not auto-finish or override
+Finished/Paused/Abandoned. No dates or reading-history events are inferred.

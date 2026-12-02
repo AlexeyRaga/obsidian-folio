@@ -27,7 +27,7 @@ const q = {
 };
 test("Non-book notes are excluded", () =>
   assert.equal(readBook("a.md", { type: "film" }), undefined));
-test("Source position cannot invent a manual status", () => {
+test("Reading note properties does not infer status from a position", () => {
   for (const progress of [0, 1, 100])
     assert.equal(book({ "remarkable-progress": progress }).status, undefined);
 });
@@ -57,6 +57,7 @@ test("Changes preserve unknown metadata, covers, links and historical dates", ()
   assert.deepEqual(p, {
     ...original,
     status: "Finished",
+    "status-source": "manual",
     rating: 4.5,
     liked: true,
   });

@@ -35,7 +35,7 @@ The owner likes Reel for films and wants the same interaction quality for books 
 - Device presence/progress and optional source tags come from reMarkable. Bibliographic enrichment comes from internet book catalogs. Do not scrape covers from the reMarkable web app or download EPUB/PDF to obtain them.
 - Import textual highlights as text, typed notes as text, handwritten strokes as locally rendered SVG without the book background. No OCR. Link annotations to their exact source document/page and library note.
 - Sync must be incremental, idempotent and resilient; unchanged annotations should not be reparsed unnecessarily. Handle source removal, token expiry, malformed/large annotation files and partial failures without losing local notes.
-- Manual status wins over source progress, especially Finished/Abandoned/Paused. Position 100% alone never completes a book. Re-reading requires explicit intent.
+- Later owner-approved policy: first valid progress classifies new/default cards as To read at 0%, Reading at intermediate positions and Finished at 100%. Preserve existing explicit/unknown statuses at initialization. On later syncs, only a 0-to-positive movement promotes To read to Reading; later 100% never completes a book. Finished/Abandoned/Paused remain unchanged. Persist initialization and status provenance; do not invent dates/sessions. Re-reading requires explicit intent.
 - Final product should not require Bookshelf, Book Search Covers or Tagged Sync. Inspect licensing and use a maintained cloud client or implement a narrow read-only client; do not simply hide a runtime dependency on the old plugins.
 
 ## Data expectations
