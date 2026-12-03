@@ -10,6 +10,7 @@ import {
   parseLitresSearch,
   parseLitresDetail,
 } from "./catalog";
+import { parseSeriesSearch, parseSeriesPage } from "./series-catalog";
 export interface Response {
   status: number;
   text: string;
@@ -28,6 +29,8 @@ export function permittedCatalogURL(raw: string): boolean {
   if (u.hostname === "www.litres.ru")
     return (
       u.pathname === "/search/" ||
+      u.pathname === "/search/series/" ||
+      /^\/series\/(?:[a-z0-9-]+-)?\d+\/$/.test(u.pathname) ||
       /^\/book\/[a-z0-9-]+\/[a-z0-9-]+-\d+\/$/.test(u.pathname)
     );
   return false;
@@ -159,6 +162,45 @@ export class CatalogClient {
         Number(titleKey(b.title) === titleKey(q)) -
         Number(titleKey(a.title) === titleKey(q)),
     );
+  }
+  async searchSeries(name: string) {
+    const q = name.trim();
+    if (q.length < 2 || q.length > 200)
+      throw Error("Enter a series name (2–200 characters).");
+    return parseSeriesSearch(
+      await this.get(
+        `https://www.litres.ru/search/series/?q=${encodeURIComponent(q)}`,
+      ),
+    );
+  }
+  async seriesBooks(id: string) {
+    if (!/^\d+$/.test(id)) throw Error("Invalid series identity.");
+    return parseSeriesPage(
+      await this.get(`https://www.litres.ru/series/${id}/`),
+      id,
+    );
+  }
+  async openSeries(name: string, page = 1) {
+    if (
+      !name.trim() ||
+      name.length > 200 ||
+      !Number.isInteger(page) ||
+      page < 1
+    )
+      throw Error("Invalid series search.");
+    const params = new URLSearchParams({
+      q: `series:"${name.replace(/["\\]/g, " ")}"`,
+      limit: "20",
+      page: String(page),
+      fields: "key,title,author_name,first_publish_year,cover_i",
+    });
+    const raw = JSON.parse(
+      await this.get(`https://openlibrary.org/search.json?${params}`),
+    );
+    return {
+      items: parseOpenSearch(raw),
+      more: typeof raw.numFound === "number" && page * 20 < raw.numFound,
+    };
   }
   async editions(
     work: Candidate,

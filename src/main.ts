@@ -10,6 +10,8 @@ import {
 import { applyUserPatch, Book, readBook, UserPatch } from "./books";
 import { Candidate } from "./metadata/catalog";
 import { SeriesEdit } from "./metadata/series-editor";
+import { SeriesBrowser } from "./ui/series-browser";
+import { seriesIdentity } from "./series";
 import { SeriesEditor } from "./ui/series-editor";
 import { seriesMemberships } from "./books";
 import { CatalogClient } from "./metadata/client";
@@ -71,6 +73,21 @@ export default class FolioPlugin extends Plugin {
       );
     }
   }
+  private seriesBrowsers = new Set<SeriesBrowser>();
+  browseSeries(book: Book, name: string, identity?: string): void {
+    const modal: SeriesBrowser = new SeriesBrowser(
+      this.app,
+      name,
+      identity ?? seriesIdentity(book, name),
+      this.catalog,
+      () => this.books(),
+      (candidate, closed) =>
+        this.catalogDialog(undefined, false, closed, candidate, false),
+      () => this.seriesBrowsers.delete(modal),
+    );
+    this.seriesBrowsers.add(modal);
+    modal.open();
+  }
   private coverBatch?: BatchCoversModal;
   async organizeFilenames(): Promise<{ renamed: number; failed: number }> {
     const report = { renamed: 0, failed: 0 };
@@ -108,6 +125,8 @@ export default class FolioPlugin extends Plugin {
   }
   onunload(): void {
     this.remarkable?.dispose();
+    for (const modal of this.seriesBrowsers) modal.close();
+    this.seriesBrowsers.clear();
     this.coverBatch?.close();
     for (const modal of this.seriesDialogs) modal.close();
     this.seriesDialogs.clear();
@@ -124,6 +143,7 @@ export default class FolioPlugin extends Plugin {
     coverOnly = false,
     closed?: () => void,
     candidate?: Candidate,
+    hydrated = true,
   ): void {
     const modal: CatalogModal = new CatalogModal(
       this.app,
@@ -136,6 +156,7 @@ export default class FolioPlugin extends Plugin {
         closed?.();
       },
       candidate,
+      hydrated,
     );
     this.dialogs.add(modal);
     modal.open();

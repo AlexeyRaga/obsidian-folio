@@ -55,6 +55,7 @@ export class CatalogModal extends Modal {
     private coverOnly = false,
     private closed?: () => void,
     private initialCandidate?: Candidate,
+    private hydrated = true,
   ) {
     super(app);
     this.provider =
@@ -69,9 +70,13 @@ export class CatalogModal extends Modal {
   onOpen(): void {
     this.alive = true;
     this.modalEl.addClass("folio-modal", "folio-catalog-modal", "folio-search");
-    if (this.initialCandidate)
-      this.preview(structuredClone(this.initialCandidate));
-    else this.searchScreen();
+    if (this.initialCandidate) {
+      if (this.hydrated) this.preview(structuredClone(this.initialCandidate));
+      else {
+        this.searchScreen();
+        this.choose(structuredClone(this.initialCandidate));
+      }
+    } else this.searchScreen();
   }
   onClose(): void {
     this.closed?.();

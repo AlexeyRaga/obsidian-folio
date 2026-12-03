@@ -43,6 +43,7 @@ export interface LibraryHost {
   update(path: string, patch: UserPatch): Promise<void>;
   openNote(path: string, source: string, newTab?: boolean): Promise<void>;
   editSeries(book: Book): void;
+  browseSeries?(book: Book, name: string, identity?: string): void;
   cover(el: HTMLElement, book: Book): void;
   catalogDialog(existing?: Book): void;
   chooseLocalCover(book: Book): void;
@@ -56,6 +57,10 @@ export interface LibraryHost {
 }
 
 export class FolioView extends ItemView {
+  openBook(path: string): void {
+    this.selected = path;
+    this.render();
+  }
   private selected?: string;
   private query: Query = {
     search: "",
@@ -665,6 +670,20 @@ export class FolioView extends ItemView {
           cls: "folio-series-count",
           text: `${group.books.length} ${group.books.length === 1 ? "book" : "books"}`,
         });
+        if (group.key !== "no-series") {
+          const browse = heading.createEl("button", {
+            cls: "folio-btn folio-browse-series",
+            attr: { type: "button" },
+          });
+          setIcon(browse.createSpan(), "sparkles");
+          browse.createSpan({ text: "More in series" });
+          browse.onclick = () =>
+            this.plugin.browseSeries?.(
+              group.books[0],
+              group.title,
+              group.key.startsWith("source:") ? group.key.slice(7) : undefined,
+            );
+        }
         const content = section.createDiv({ cls: "folio-series-books" });
         content.id = `folio-series-${crypto.randomUUID()}`;
         toggle.setAttr("aria-controls", content.id);
@@ -957,8 +976,17 @@ export class FolioView extends ItemView {
       title.createSpan({ cls: "folio-dim", text: ` ${b.published}` });
     const sub = body.createDiv({ cls: "folio-hero-sub" });
     sub.createSpan({ text: b.author.join(", ") });
-    for (const entry of seriesMemberships(b.properties))
-      sub.createSpan({ text: seriesLabel(entry) });
+    for (const entry of seriesMemberships(b.properties)) {
+      const membership = sub.createSpan({ cls: "folio-series-membership" });
+      membership.createSpan({ text: seriesLabel(entry) });
+      const browse = membership.createEl("button", {
+        cls: "folio-btn folio-browse-series",
+        attr: { type: "button", "aria-label": `More in series: ${entry.name}` },
+      });
+      setIcon(browse.createSpan(), "sparkles");
+      browse.createSpan({ text: "More in series" });
+      browse.onclick = () => this.plugin.browseSeries?.(b, entry.name);
+    }
     const genres = body.createDiv({ cls: "folio-hero-genres" });
     for (const name of b.genre) {
       const g = genres.createEl("button", {

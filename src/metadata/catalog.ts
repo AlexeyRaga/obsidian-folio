@@ -325,7 +325,11 @@ function flightRecords(source: string): Map<string, unknown> {
   }
   return records;
 }
-export function namedJSON(source: string, name: string): unknown {
+export function namedJSON(
+  source: string,
+  name: string,
+  endpoint = false,
+): unknown {
   const records = flightRecords(source);
   let roots = [...records.values()];
   if (!records.size) {
@@ -372,14 +376,16 @@ export function namedJSON(source: string, name: string): unknown {
   while (pending.length && budget-- > 0) {
     const { value, depth } = pending.pop()!;
     if (!value || typeof value !== "object" || depth > 64) continue;
-    if (Object.prototype.hasOwnProperty.call(value, name))
+    if (endpoint && (value as Properties).endpointName === name)
+      return resolve((value as Properties).value);
+    if (!endpoint && Object.prototype.hasOwnProperty.call(value, name))
       return resolve((value as Record<string, unknown>)[name]);
     for (const nested of Object.values(value).reverse())
       if (nested && typeof nested === "object")
         pending.push({ value: nested, depth: depth + 1 });
   }
 }
-function litresCandidate(d: Properties): Candidate | undefined {
+export function litresCandidate(d: Properties): Candidate | undefined {
   const id = text(d.id),
     path = text(d.url),
     title = text(d.title);

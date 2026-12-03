@@ -14,6 +14,7 @@
 - Candidate selection distinguishes neighboring volumes, original work vs edition, and audio vs print. At least one Russian series and one English book are verified against real source payloads.
 - Metadata update preview preserves manual values and allows deliberate field replacement. Missing source data stays missing. Genre lists exclude titles/characters/archive flags.
 - Covers remain available offline and manual covers survive source sync. Catalog page count never changes the denominator of device progress.
+- More in series respects the selected membership/provider ID, excludes Litres audio editions, preserves explicit order and unknown numbers, and labels incomplete results honestly. Manual selection, provider switching, retry, stale responses, owned-book exclusion, all-owned empty state and Add book review require native isolated-vault acceptance. Catalog identities exclude existing books without title matching or silently merging device copies.
 
 ## reMarkable
 
