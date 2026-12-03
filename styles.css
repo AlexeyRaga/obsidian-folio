@@ -3168,20 +3168,70 @@ scroll-snap-align: none;
   right: 4px;
 }
 
-/* Consistent cover badges; status color supplements the accessible symbol. */
+/* Compact framed top badges, matching the reference's technical tags. */
 .folio-cell-poster .folio-reader-presence,
 .folio-cell-poster .folio-cell-status-icon {
   top: 7px;
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
-  background: rgba(20, 24, 30, .85);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, .25);
+  box-sizing: border-box;
+  width: 30px;
+  height: 24px;
+  border: 1px solid rgba(255,255,255,.22);
+  border-radius: 6px;
+  background: rgba(15,19,25,.9);
+  box-shadow: 0 1px 4px rgba(0,0,0,.25);
 }
 .folio-cell-poster .folio-cell-status-icon { right: 7px; }
 .folio-cell-poster .folio-reader-presence svg,
-.folio-cell-poster .folio-cell-status-icon svg { width: 17px; height: 17px; }
+.folio-cell-poster .folio-cell-status-icon svg { width: 15px; height: 15px; }
+.folio-gridwrap.is-dense .folio-reader-presence,
+.folio-gridwrap.is-dense .folio-cell-status-icon { width: 26px; top: 4px; }
+.folio-gridwrap.is-dense .folio-reader-presence { left: 4px; }
+.folio-gridwrap.is-dense .folio-cell-status-icon { right: 4px; }
+.folio-row .folio-reader-presence { left: 5px; top: 4px; }
+.folio-row .folio-cell-status-icon { right: 5px; top: 31px; }
 .folio-cell-status-icon[aria-label="Reading"] { color: #7dd3fc; }
 .folio-cell-status-icon[aria-label="Paused"] { color: #fcd34d; }
 .folio-cell-status-icon[aria-label="Finished"] { color: #86efac; }
 .folio-cell-status-icon[aria-label="Abandoned"] { color: #fca5a5; }
+
+/* Cover scores are compact overlays; provider/count live in their accessible tooltip. */
+.folio-cover-ratings {
+  position: absolute;
+  left: 5px;
+  right: 5px;
+  bottom: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  pointer-events: auto;
+}
+.folio-cover-rating {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: 1px solid rgba(255,255,255,.22);
+  border-radius: 999px;
+  background: rgba(15,19,25,.9);
+  color: #f1f3f5;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 4px rgba(0,0,0,.25);
+}
+.folio-cover-rating span { display: inline-flex; align-items: center; }
+.folio-cover-rating svg { width: 13px; height: 13px; }
+.folio-cover-rating.is-personal .folio-rating-symbol { color: #fcd34d; }
+.folio-cover-rating.is-litres .folio-rating-symbol { color: #fb923c; }
+.folio-cover-rating.is-openlibrary .folio-rating-symbol { color: #7dd3fc; }
+.folio-cover-rating .folio-rating-liked { color: #fca5a5; }
+.folio-cover-rating .folio-rating-liked svg { fill: currentColor; }
+.folio-hero-sub .folio-catalog-rating { font: inherit; line-height: inherit; color: inherit; }
+
+.folio-row .folio-cover-ratings { position: static; justify-content: flex-start; margin-top: 5px; }
+.folio-gridwrap.is-dense .folio-cover-rating { padding: 2px 5px; gap: 3px; font-size: 10px; }
+.folio-gridwrap.is-dense .folio-cover-rating svg { width: 11px; height: 11px; }

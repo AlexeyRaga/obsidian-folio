@@ -228,7 +228,7 @@ export function catalogRating(value: unknown): CatalogRating | undefined {
 export function catalogRatingLabel(value: unknown): string | undefined {
   const r = catalogRating(value);
   if (!r) return;
-  return `${r.provider === "litres" ? "Litres" : "Open Library"} ${Number(r.value.toFixed(2))} / ${r.scale} ★${r.count === undefined ? "" : ` · ${r.count.toLocaleString("en-US")} ratings`}${r.scope === "work" ? " · Work rating" : ""}`;
+  return `${r.provider === "litres" ? "Litres" : "Open Library"} ${Number(r.value.toFixed(2))} / ${r.scale} ★${r.count === undefined ? "" : ` · ${r.count.toLocaleString("en-US")} ${r.count === 1 ? "rating" : "ratings"}`}`;
 }
 export function bookCatalogRating(p: Properties): CatalogRating | undefined {
   const r = catalogRating(p["catalog-rating"]);

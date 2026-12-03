@@ -34,7 +34,7 @@ v.selected=undefined;v.query={search:'',statuses:[],genres:[],lists:[],sort:'tit
 try {
   assert.deepEqual(
     evaluate(
-      `return {cards:document.querySelectorAll('.folio-cell').length,badges:document.querySelectorAll('.folio-reader-presence[aria-label="On reader"]').length,ratings:document.querySelectorAll('.folio-cell-caption .folio-catalog-rating').length,personal:[...document.querySelectorAll('.folio-cell-score')].every(e=>e.textContent==='3.5 ★')};`,
+      `return {cards:document.querySelectorAll('.folio-cell').length,badges:document.querySelectorAll('.folio-reader-presence[aria-label="On reader"]').length,ratings:document.querySelectorAll('.folio-cell-poster .folio-cover-rating.is-litres').length,personal:[...document.querySelectorAll('.folio-cover-rating.is-personal')].every(e=>e.textContent==='3.5')};`,
     ),
     { cards: 3, badges: 1, ratings: 3, personal: true },
   );

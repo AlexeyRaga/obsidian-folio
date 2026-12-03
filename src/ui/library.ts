@@ -775,13 +775,7 @@ export class FolioView extends ItemView {
         });
         setIcon(badge, "tablet");
       }
-      const catalogScore = catalogRatingLabel(bookCatalogRating(b.properties));
-      if (b.liked)
-        poster.createDiv({
-          cls: "folio-cell-heart",
-          text: "♥",
-          attr: { role: "img", "aria-label": "Liked" },
-        });
+      const catalogScore = bookCatalogRating(b.properties);
       const statusIcon =
         b.status === "Reading"
           ? "play"
@@ -800,8 +794,41 @@ export class FolioView extends ItemView {
           }),
           statusIcon,
         );
-      if (b.rating != null)
-        poster.createDiv({ cls: "folio-cell-score", text: `${b.rating} ★` });
+      let scoreOverlay: HTMLElement | undefined;
+      if (b.rating != null || b.liked || catalogScore) {
+        const scores = poster.createDiv({ cls: "folio-cover-ratings" });
+        scoreOverlay = scores;
+        if (b.rating != null || b.liked) {
+          const label = `${b.rating == null ? "No personal rating" : `Your rating ${b.rating} / 5`}${b.liked ? " · Liked" : ""}`;
+          const personal = scores.createDiv({
+            cls: "folio-cover-rating is-personal",
+            attr: { role: "img", "aria-label": label },
+          });
+          setIcon(personal.createSpan({ cls: "folio-rating-symbol" }), "star");
+          if (b.rating != null) personal.createSpan({ text: String(b.rating) });
+          if (b.liked)
+            setIcon(
+              personal.createSpan({ cls: "folio-rating-liked" }),
+              "heart",
+            );
+        }
+        if (catalogScore) {
+          const source = scores.createDiv({
+            cls: `folio-cover-rating is-${catalogScore.provider}`,
+            attr: {
+              role: "img",
+              "aria-label": catalogRatingLabel(catalogScore)!,
+            },
+          });
+          setIcon(
+            source.createSpan({ cls: "folio-rating-symbol" }),
+            "book-open",
+          );
+          source.createSpan({
+            text: String(Number(catalogScore.value.toFixed(2))),
+          });
+        }
+      }
       const snapshot = readingPositionLabel(b);
       const percent = b.properties["remarkable-progress"];
       if (
@@ -833,8 +860,8 @@ export class FolioView extends ItemView {
       });
       caption.createDiv({ cls: "folio-cell-title", text: b.title });
       caption.createDiv({ cls: "folio-cell-year", text: b.author.join(", ") });
-      if (catalogScore)
-        caption.createDiv({ cls: "folio-catalog-rating", text: catalogScore });
+      if (this.layout === "list" && scoreOverlay)
+        caption.appendChild(scoreOverlay);
       if (this.groupSeries && seriesMemberships(b.properties).length) {
         const volume = positions
           ? positions.get(b.path)
