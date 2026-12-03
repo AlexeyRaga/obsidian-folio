@@ -586,3 +586,7 @@ Owner requested top reader/status overlays in the supplied reference's tag style
 ### 0.8.26 commit verification (2026-12-04)
 
 Owner requested commit and push. Reviewed ten changed files since 8372818: cover score pills, top badge styling, detail font alignment, singular rating label and removal of Work rating, version files, updated isolated harness and progress notes. Full 16-suite npm test passed at the final tree; typecheck/build/package passed for the same runtime/style files during 0.8.26 packaging. git diff --check and harness syntax check passed. No secrets, settings, private notes or package bundles included. Push target origin/main. No additional live changes in this task.
+
+## 0.8.26 release preparation (2026-12-04)
+
+Owner explicitly requested release. Prepared docs/releases/0.8.26.md covering changes since the last public release 0.8.4, installation, last-known presence semantics and catalog/mobile/visual limitations. Rebuilt production package/typecheck; ZIP inventory contains only main.js, manifest.json, styles.css, LICENSE and NOTICE under folio/. Full 16-suite test pass recorded immediately before release preparation; no runtime changes since. GitHub CLI is unauthenticated; use the existing GitHub Actions release publisher. Added one release concurrency group to serialize main/tag trigger runs and avoid competing release creation. Version/tag 0.8.26 matches manifest/package/versions. Publication outcome will be verified remotely. No live vault or credential changes.
