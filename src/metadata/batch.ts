@@ -1,4 +1,4 @@
-import { Book, strings, text } from "../books";
+import { Book, strings, text, seriesMemberships } from "../books";
 import { Candidate, isAudio, Provider } from "./catalog";
 export interface CoverLookup {
   search(provider: Provider, query: string): Promise<Candidate[]>;
@@ -59,6 +59,24 @@ export function compareCover(
       reason: "A text edition with a catalog cover is required.",
       score: 0,
     };
+  const expectedSeries = seriesMemberships(book.properties).filter(
+    (s) => s.position !== undefined,
+  );
+  const actualSeries = seriesMemberships(candidate.fields);
+  const normalizeSeries = (s: string) =>
+    s.normalize("NFC").trim().toLowerCase();
+  for (const expected of expectedSeries) {
+    const actual = actualSeries.find(
+      (s) => normalizeSeries(s.name) === normalizeSeries(expected.name),
+    );
+    if (actual?.position !== undefined && actual.position !== expected.position)
+      return {
+        eligible: false,
+        strong: false,
+        reason: "Different series volume.",
+        score: 0,
+      };
+  }
   const expectedVolume = book.properties["position-in-series"],
     actualVolume = candidate.fields["position-in-series"];
   if (

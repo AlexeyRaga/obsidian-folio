@@ -6,8 +6,10 @@ import {
   Properties,
   queryBooks,
   readBook,
+  seriesMemberships,
   STATUSES,
 } from "../src/books";
+import { groupBySeries, seriesPosition } from "../src/series";
 import { clampRating, starString } from "../src/util/ratings";
 let cases = 0;
 function test(name: string, run: () => void): void {
@@ -170,4 +172,339 @@ test("Reel-style filter sets use OR within a group and AND between groups", () =
   );
 });
 
+test("Series use numeric volume order, unknown volumes last and stable sort ties", () => {
+  const rows = [
+    book(
+      {
+        title: "Ten",
+        series: "Cycle",
+        author: ["A"],
+        "position-in-series": "10",
+      },
+      "ten.md",
+    ),
+    book(
+      {
+        title: "Unknown",
+        series: "Cycle",
+        author: ["A"],
+        "position-in-series": "Book 1",
+      },
+      "unknown.md",
+    ),
+    book(
+      { title: "Two", series: "Cycle", author: ["A"], "position-in-series": 2 },
+      "two.md",
+    ),
+    book(
+      {
+        title: "Prequel",
+        series: "Cycle",
+        author: ["A"],
+        "position-in-series": 0,
+      },
+      "zero.md",
+    ),
+    book(
+      {
+        title: "Interlude",
+        series: "Cycle",
+        author: ["A"],
+        "position-in-series": "2.5",
+      },
+      "half.md",
+    ),
+    book(
+      {
+        title: "Two copy",
+        series: "Cycle",
+        author: ["A"],
+        "position-in-series": 2,
+      },
+      "copy.md",
+    ),
+  ];
+  const before = JSON.stringify(rows);
+  assert.deepEqual(
+    groupBySeries(rows)[0].books.map((b) => b.path),
+    ["zero.md", "two.md", "copy.md", "half.md", "ten.md", "unknown.md"],
+  );
+  assert.equal(JSON.stringify(rows), before);
+});
+test("Equal series titles from different or unknown authors remain separate", () => {
+  const rows = [
+    book({ series: "Cycle", author: ["A"] }, "a.md"),
+    book({ series: "Cycle", author: ["B"] }, "b.md"),
+    book({ series: "Cycle" }, "c.md"),
+    book({ series: "Cycle" }, "d.md"),
+    book({ series: " cycle ", author: [" a "] }, "e.md"),
+  ];
+  const groups = groupBySeries(rows);
+  assert.equal(groups.length, 4);
+  assert.deepEqual(
+    groups
+      .find((g) => g.books.some((b) => b.path === "a.md"))!
+      .books.map((b) => b.path),
+    ["a.md", "e.md"],
+  );
+  assert.equal(groups.flatMap((g) => g.books).length, rows.length);
+});
+test("Coauthor order does not split a series; missing series sort last", () => {
+  const rows = [
+    book({ author: ["A", "B"], series: "Z" }, "a.md"),
+    book({ author: ["B", "A"], series: "Z" }, "b.md"),
+    book({ series: " " }, "c.md"),
+    book({}, "d.md"),
+    book({ series: "A", author: ["C"] }, "e.md"),
+  ];
+  const groups = groupBySeries(rows);
+  assert.deepEqual(
+    groups.map((g) => g.title),
+    ["A", "Z", "No series"],
+  );
+  assert.equal(groups[1].books.length, 2);
+  assert.deepEqual(
+    groups[2].books.map((b) => b.path),
+    ["c.md", "d.md"],
+  );
+});
+test("Malformed volume values are not interpreted as zero or partial numbers", () => {
+  for (const value of [
+    "",
+    " ",
+    "1-2",
+    "1a",
+    "Infinity",
+    -1,
+    Infinity,
+    NaN,
+    null,
+    true,
+    [],
+    {},
+  ])
+    assert.equal(
+      seriesPosition(book({ "position-in-series": value })),
+      undefined,
+    );
+});
+test("Grouping consumes filtered results without restoring hidden books", () => {
+  const rows = [
+    book(
+      {
+        title: "First",
+        author: ["A"],
+        series: "Cycle",
+        status: "To read",
+        "position-in-series": 1,
+      },
+      "a.md",
+    ),
+    book(
+      {
+        title: "Second",
+        author: ["A"],
+        series: "Cycle",
+        status: "Finished",
+        "position-in-series": 2,
+      },
+      "b.md",
+    ),
+  ];
+  const groups = groupBySeries(
+    queryBooks(rows, { ...q, search: "Cycle", statuses: ["To read"] }),
+  );
+  assert.equal(groups.length, 1);
+  assert.deepEqual(
+    groups[0].books.map((b) => b.path),
+    ["a.md"],
+  );
+  assert.deepEqual(groupBySeries([]), []);
+});
+
+test("Structured series retain independent positions and ignore obsolete legacy position", () => {
+  const p = {
+    series: [
+      { name: "Cycle A", position: 2 },
+      { name: "Cycle B", position: 5 },
+      { name: "Publisher shelf" },
+    ],
+    "position-in-series": 99,
+  };
+  assert.deepEqual(seriesMemberships(p), [
+    { name: "Cycle A", position: 2 },
+    { name: "Cycle B", position: 5 },
+    { name: "Publisher shelf" },
+  ]);
+  assert.equal(
+    seriesMemberships({ series: "Old cycle", "position-in-series": 3 })[0]
+      .position,
+    3,
+  );
+  assert.deepEqual(seriesMemberships({ series: [] }), []);
+});
+test("A note appears once per series and sorts by that membership's position", () => {
+  const a = book(
+    {
+      author: ["A"],
+      series: [
+        { name: "Cycle A", position: 2 },
+        { name: "Cycle B", position: 1 },
+      ],
+    },
+    "a.md",
+  );
+  const b = book(
+    {
+      author: ["A"],
+      series: [
+        { name: "Cycle A", position: 1 },
+        { name: "Cycle B", position: 2 },
+      ],
+    },
+    "b.md",
+  );
+  const groups = groupBySeries([a, b]);
+  assert.deepEqual(
+    groups[0].books.map((b) => b.path),
+    ["b.md", "a.md"],
+  );
+  assert.deepEqual(
+    groups[1].books.map((b) => b.path),
+    ["a.md", "b.md"],
+  );
+  assert.equal(queryBooks([a, b], { ...q, search: "Cycle B" }).length, 2);
+  assert.equal(a.series, "Cycle A");
+});
+test("Series readers reject malformed entries without guessing positions or mutating properties", () => {
+  const p = {
+    series: [
+      null,
+      {},
+      { name: "Valid", position: "Book 1" },
+      { name: "Valid", position: 2 },
+      { name: "Other", position: "0.5" },
+    ],
+  };
+  const before = JSON.stringify(p);
+  assert.deepEqual(seriesMemberships(p), [
+    { name: "Valid" },
+    { name: "Other", position: 0.5 },
+  ]);
+  assert.equal(JSON.stringify(p), before);
+});
+test("Provider series ID unifies authors while keeping per-membership positions", () => {
+  const make = (
+    author: string[],
+    name: string,
+    position: number,
+    id: string,
+    path: string,
+  ) =>
+    book(
+      {
+        author,
+        series: [{ name, position }],
+        "metadata-field-sources": {
+          series: {
+            provider: "litres",
+            identities: [{ name, provider: "litres", id }],
+          },
+        },
+      },
+      path,
+    );
+  const a = make(["A"], "Collection", 2, "123", "a.md"),
+    b = make(["B", "A"], "Collection", 1, "123", "b.md"),
+    c = make(["C"], "Renamed collection", 3, "123", "c.md");
+  const groups = groupBySeries([a, b, c]);
+  assert.equal(groups.length, 1);
+  assert.deepEqual(
+    groups[0].books.map((b) => b.path),
+    ["b.md", "a.md", "c.md"],
+  );
+  assert.equal(groups[0].positions.get("c.md"), 3);
+  assert.ok(groups[0].authors.includes("C"));
+  assert.equal(
+    groupBySeries([a, make(["A"], "Collection", 1, "456", "d.md")]).length,
+    2,
+  );
+});
+test("Missing or ambiguous provider identity never merges unrelated authors", () => {
+  const a = book(
+    {
+      author: ["A"],
+      series: [{ name: "Collection" }],
+      "metadata-field-sources": {
+        series: {
+          provider: "litres",
+          identities: [
+            { name: "Collection", provider: "litres", id: "1" },
+            { name: "Collection", provider: "litres", id: "2" },
+          ],
+        },
+      },
+    },
+    "a.md",
+  );
+  const b = book({ author: ["B"], series: [{ name: "Collection" }] }, "b.md");
+  assert.equal(groupBySeries([a, b]).length, 2);
+});
+test("Manual series joins a unique source shelf without changing stored properties", () => {
+  const source = book(
+    {
+      author: ["A"],
+      series: [{ name: "Cycle", position: 1 }],
+      "metadata-field-sources": {
+        series: {
+          provider: "litres",
+          identities: [{ name: "Cycle", provider: "litres", id: "123" }],
+        },
+      },
+    },
+    "a.md",
+  );
+  const manual = book(
+    {
+      author: ["A"],
+      series: [{ name: "Cycle", position: 2 }],
+      "metadata-field-sources": { series: { provider: "manual" } },
+    },
+    "b.md",
+  );
+  const before = JSON.stringify(manual.properties);
+  const groups = groupBySeries([manual, source]);
+  assert.equal(groups.length, 1);
+  assert.deepEqual(
+    groups[0].books.map((b) => b.path),
+    ["a.md", "b.md"],
+  );
+  assert.equal(JSON.stringify(manual.properties), before);
+});
+test("Ambiguous source shelves stay separate even when a filter hides one source", () => {
+  const source = (id: string, path: string) =>
+    book(
+      {
+        author: ["A"],
+        series: [{ name: "Cycle" }],
+        "metadata-field-sources": {
+          series: {
+            provider: "litres",
+            identities: [{ name: "Cycle", provider: "litres", id }],
+          },
+        },
+      },
+      path,
+    );
+  const a = source("1", "a.md"),
+    b = source("2", "b.md"),
+    manual = book({ author: ["A"], series: [{ name: "Cycle" }] }, "m.md");
+  assert.equal(groupBySeries([a, b, manual]).length, 3);
+  assert.equal(groupBySeries([a, manual], [a, b, manual]).length, 2);
+  const other = book(
+    { author: ["Other"], series: [{ name: "Cycle" }] },
+    "other.md",
+  );
+  assert.equal(groupBySeries([a, other]).length, 2);
+});
 console.log(`${cases} tests passed`);

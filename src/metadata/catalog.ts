@@ -1,4 +1,10 @@
-import { Properties, strings, text } from "../books";
+import {
+  Properties,
+  strings,
+  text,
+  volumeNumber,
+  seriesMemberships,
+} from "../books";
 export type Provider = "openlibrary" | "litres";
 export interface Candidate {
   provider: Provider;
@@ -180,8 +186,11 @@ export function parseOpenEdition(value: unknown, work: Candidate): Candidate {
   put(
     fields,
     "series",
-    strings(d.series).length === 1 ? strings(d.series)[0] : undefined,
+    strings(d.series)
+      .filter((s) => s.trim())
+      .map((name) => ({ name: name.trim() })),
   );
+
   return {
     provider: "openlibrary",
     id,
@@ -460,10 +469,33 @@ export function parseLitresDetail(html: string, c: Candidate): Candidate {
       .filter(Boolean),
   );
   const series = array(art.series).map(object);
-  if (series.length === 1) {
-    put(fields, "series", text(series[0].name));
-    put(fields, "position-in-series", positive(series[0].art_order));
-  }
+  const memberships = series
+    .filter((s) => typeof s.name === "string" && s.name.trim())
+    .map((s) => ({
+      name: String(s.name).trim(),
+      ...(volumeNumber(s.art_order) !== undefined
+        ? { position: volumeNumber(s.art_order) }
+        : {}),
+      provider: "litres",
+      ...(text(s.id) ? { id: text(s.id) } : {}),
+    }));
+  put(
+    fields,
+    "series",
+    memberships.map(({ name, position }) => ({
+      name,
+      ...(position !== undefined ? { position } : {}),
+    })),
+  );
+  put(
+    fields,
+    "metadata-series-identities",
+    memberships.map(({ name, provider, id }) => ({
+      name,
+      provider,
+      ...(id ? { id } : {}),
+    })),
+  );
   // The source pads many written dates to Jan 1. Keep the raw value and only claim year precision.
   const written = date(art.date_written_at);
   if (written) {
@@ -493,6 +525,20 @@ export interface Change {
   before: unknown;
   after: unknown;
   selected: boolean;
+  legacyPositionBefore?: unknown;
+}
+export function isSeriesFormatChange(change: Change): boolean {
+  return (
+    change.key === "series" &&
+    Array.isArray(change.after) &&
+    !Array.isArray(change.before) &&
+    JSON.stringify(
+      seriesMemberships({
+        series: change.before,
+        "position-in-series": change.legacyPositionBefore,
+      }),
+    ) === JSON.stringify(seriesMemberships({ series: change.after }))
+  );
 }
 export const empty = (v: unknown): boolean =>
   v === undefined ||
@@ -507,12 +553,21 @@ export function previewMetadata(
 ): Change[] {
   return METADATA_FIELDS.filter(
     (k) =>
-      !empty(candidate.fields[k]) && !same(current[k], candidate.fields[k]),
+      !(k === "position-in-series" && Array.isArray(candidate.fields.series)) &&
+      !empty(candidate.fields[k]) &&
+      !same(current[k], candidate.fields[k]),
   ).map((key) => ({
     key,
     before: current[key],
     after: candidate.fields[key],
-    selected: empty(current[key]),
+    ...(key === "series" && Array.isArray(candidate.fields.series)
+      ? { legacyPositionBefore: current["position-in-series"] }
+      : {}),
+    selected:
+      empty(current[key]) &&
+      object(object(current["metadata-field-sources"])[key]).provider !==
+        "manual" &&
+      !(key === "series" && !empty(current["position-in-series"])),
   }));
 }
 export function applyMetadata(
@@ -536,6 +591,14 @@ export function applyMetadata(
       )
     )
       throw new Error("Unsupported metadata field");
+    if (
+      c.key === "series" &&
+      Array.isArray(c.after) &&
+      !same(current["position-in-series"], c.legacyPositionBefore)
+    )
+      throw new Error(
+        "Series position changed after preview. Review it again.",
+      );
     if (!same(current[c.key], c.before))
       throw new Error("This note changed after preview. Review it again.");
   }
@@ -544,6 +607,8 @@ export function applyMetadata(
   const provenance = { ...object(current["metadata-field-sources"]) };
   for (const c of selected) {
     current[c.key] = c.after;
+    if (c.key === "series" && Array.isArray(c.after))
+      delete current["position-in-series"];
     const workField =
       c.key === "description" || c.key === "genre" ? c.key : undefined;
     const workDescription =
@@ -561,6 +626,10 @@ export function applyMetadata(
       url: workDescription
         ? candidate.fields[`metadata-${workField}-url`]
         : candidate.url,
+      ...(c.key === "series" &&
+      Array.isArray(candidate.fields["metadata-series-identities"])
+        ? { identities: candidate.fields["metadata-series-identities"] }
+        : {}),
       ...(c.key === "written-year" && candidate.fields["metadata-written-date"]
         ? {
             sourceDate: candidate.fields["metadata-written-date"],

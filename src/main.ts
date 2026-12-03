@@ -8,6 +8,10 @@ import {
   normalizePath,
 } from "obsidian";
 import { applyUserPatch, Book, readBook, UserPatch } from "./books";
+import { Candidate } from "./metadata/catalog";
+import { SeriesEdit } from "./metadata/series-editor";
+import { SeriesEditor } from "./ui/series-editor";
+import { seriesMemberships } from "./books";
 import { CatalogClient } from "./metadata/client";
 import { LocalCoverRepository } from "./metadata/local-cover";
 import { LocalCoverModal } from "./ui/local-cover";
@@ -26,6 +30,7 @@ interface Settings {
   libraryLayout: "grid" | "dense" | "list";
   librarySort: "title" | "author" | "rating";
   librarySortFlip: boolean;
+  libraryGroupSeries: boolean;
   remarkable: SourceSettings;
 }
 export default class FolioPlugin extends Plugin {
@@ -40,6 +45,31 @@ export default class FolioPlugin extends Plugin {
     );
     this.localCoverDialogs.add(modal);
     modal.open();
+  }
+  private seriesDialogs = new Set<SeriesEditor>();
+  editSeries(book: Book): void {
+    try {
+      const names = [
+        ...new Set(
+          this.books().flatMap((b) =>
+            seriesMemberships(b.properties).map((s) => s.name),
+          ),
+        ),
+      ].sort((a, b) => a.localeCompare(b));
+      const modal: SeriesEditor = new SeriesEditor(
+        this.app,
+        book,
+        names,
+        new SeriesEdit(this.app, book),
+        () => this.seriesDialogs.delete(modal),
+      );
+      this.seriesDialogs.add(modal);
+      modal.open();
+    } catch {
+      new Notice(
+        "Folio: could not open the series editor. Reopen the book and try again.",
+      );
+    }
   }
   private coverBatch?: BatchCoversModal;
   async organizeFilenames(): Promise<{ renamed: number; failed: number }> {
@@ -70,7 +100,8 @@ export default class FolioPlugin extends Plugin {
       this.catalog,
       this.metadata,
       () => this.books(),
-      (book, done) => this.catalogDialog(book, false, done),
+      (book, done, candidate) =>
+        this.catalogDialog(book, false, done, candidate),
       () => {},
     );
     this.coverBatch.open();
@@ -78,6 +109,8 @@ export default class FolioPlugin extends Plugin {
   onunload(): void {
     this.remarkable?.dispose();
     this.coverBatch?.close();
+    for (const modal of this.seriesDialogs) modal.close();
+    this.seriesDialogs.clear();
     for (const modal of this.dialogs) modal.close();
     this.dialogs.clear();
     for (const modal of this.localCoverDialogs) modal.close();
@@ -86,7 +119,12 @@ export default class FolioPlugin extends Plugin {
   catalog = new CatalogClient();
   metadata!: MetadataRepository;
   remarkable!: RemarkableIntegration;
-  catalogDialog(existing?: Book, coverOnly = false, closed?: () => void): void {
+  catalogDialog(
+    existing?: Book,
+    coverOnly = false,
+    closed?: () => void,
+    candidate?: Candidate,
+  ): void {
     const modal: CatalogModal = new CatalogModal(
       this.app,
       this.catalog,
@@ -97,6 +135,7 @@ export default class FolioPlugin extends Plugin {
         this.dialogs.delete(modal);
         closed?.();
       },
+      candidate,
     );
     this.dialogs.add(modal);
     modal.open();
@@ -106,16 +145,19 @@ export default class FolioPlugin extends Plugin {
     libraryLayout: "grid",
     librarySort: "title",
     librarySortFlip: false,
+    libraryGroupSeries: false,
     remarkable: { rootFolder: "", includeTags: [], syncAnnotations: true },
   };
   async saveViewPreferences(
     layout: "grid" | "dense" | "list",
     sort: string,
     flip: boolean,
+    groupSeries = this.settings.libraryGroupSeries,
   ): Promise<void> {
     this.settings.libraryLayout = layout;
     this.settings.librarySort = sort as Settings["librarySort"];
     this.settings.librarySortFlip = flip;
+    this.settings.libraryGroupSeries = groupSeries;
     try {
       await this.saveData(this.settings);
     } catch {
@@ -138,6 +180,8 @@ export default class FolioPlugin extends Plugin {
       this.settings.libraryFolder = saved.libraryFolder;
     if (saved && typeof saved === "object") {
       const preferences = saved as Record<string, unknown>;
+      if (typeof preferences.libraryGroupSeries === "boolean")
+        this.settings.libraryGroupSeries = preferences.libraryGroupSeries;
       if (["grid", "dense", "list"].includes(String(preferences.libraryLayout)))
         this.settings.libraryLayout =
           preferences.libraryLayout as Settings["libraryLayout"];
@@ -262,7 +306,7 @@ export default class FolioPlugin extends Plugin {
       applyUserPatch(p, patch);
     });
   }
-  async openNote(path: string, source: string): Promise<void> {
+  async openNote(path: string, source: string, newTab = true): Promise<void> {
     const clean = path
       .replace(/^!?(\[\[)/, "")
       .replace(/\]\]$/, "")
@@ -273,7 +317,7 @@ export default class FolioPlugin extends Plugin {
       this.app.vault.getAbstractFileByPath(clean) ??
       this.app.metadataCache.getFirstLinkpathDest(clean, source);
     if (!(f instanceof TFile)) throw new Error("Note not found");
-    await this.app.workspace.getLeaf("tab").openFile(f);
+    await this.app.workspace.getLeaf(newTab ? "tab" : false).openFile(f);
   }
   cover(el: HTMLElement, b: Book): void {
     const link = b.cover

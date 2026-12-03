@@ -72,12 +72,15 @@ function fixture(properties: Record<string, unknown>[] = [{}]) {
     () => {},
     () => {},
   );
+  const initialFilter = modal.filter;
+  modal.filter = "all";
   let visible = -1;
   modal.render = () => {
     visible = modal.filteredRows().length;
   };
   return {
     modal,
+    initialFilter,
     files,
     client,
     writes,
@@ -361,6 +364,94 @@ async function run() {
     await f.modal.search();
     assert.equal(f.writes.length, 0);
     assert.equal(f.modal.rows[0].state, "Search failed");
+    f.modal.onClose();
+  });
+  await test("Needs attention defaults to unresolved books and hides complete cards", () => {
+    const f = fixture([
+      {
+        author: ["A"],
+        published: "2020",
+        description: "Complete",
+        cover: "cover.png",
+      },
+      {
+        author: ["A"],
+        published: "2020",
+        description: "Complete",
+        cover: "cover.png",
+        series: "Legacy cycle",
+        "position-in-series": 1,
+      },
+    ]);
+    f.files.set("cover.png", { path: "cover.png", stat: { size: 10 } });
+    assert.equal(f.initialFilter, "needs-attention");
+    f.modal.filter = "needs-attention";
+    assert.equal(f.modal.filteredRows().length, 1);
+    assert.equal(f.modal.filteredRows()[0].book.path, "Synthetic/book-1.md");
+    f.modal.filter = "all";
+    assert.equal(f.modal.filteredRows().length, 2);
+  });
+  await test("Protected series replacements survive catalog checks and surface in attention", async () => {
+    const f = fixture([
+      {
+        author: ["A"],
+        published: "2020",
+        description: "Complete",
+        cover: "cover.png",
+        series: "Cycle",
+        "position-in-series": 4,
+        "litres-edition-id": "1",
+        "metadata-url": "https://www.litres.ru/book/example/book-1/",
+      },
+    ]);
+    f.files.set("cover.png", { path: "cover.png", stat: { size: 10 } });
+    f.client.details = async (c: any) => ({
+      ...c,
+      fields: {
+        series: [
+          { name: "Cycle", position: 4 },
+          { name: "Publisher collection" },
+        ],
+      },
+    });
+    f.modal.onOpen();
+    await f.modal.search(10, true);
+    assert.equal(f.writes.length, 0);
+    assert.equal(f.modal.filter, "needs-attention");
+    assert.equal(f.modal.rows[0].metadataReview, true);
+    assert.match(f.modal.rows[0].state, /Metadata changes available/);
+    assert.equal(f.modal.filteredRows().length, 1);
+    f.books[0].properties.series = [
+      { name: "Cycle", position: 4 },
+      { name: "Publisher collection" },
+    ];
+    delete f.books[0].properties["position-in-series"];
+    assert.equal(f.modal.filteredRows().length, 0);
+    f.modal.onClose();
+  });
+  await test("Update all checks complete hidden books and reveals protected changes", async () => {
+    const f = fixture([
+      {
+        author: ["A"],
+        published: "2020",
+        description: "Complete",
+        cover: "cover.png",
+        "litres-edition-id": "1",
+        "metadata-url": "https://www.litres.ru/book/example/book-1/",
+      },
+    ]);
+    f.files.set("cover.png", { path: "cover.png", stat: { size: 10 } });
+    f.modal.filter = "needs-attention";
+    assert.equal(f.modal.filteredRows().length, 0);
+    f.client.details = async (c: any) => ({
+      ...c,
+      fields: { description: "Different catalog synopsis" },
+    });
+    f.modal.onOpen();
+    await f.modal.search(10, true);
+    assert.equal(f.writes.length, 0);
+    assert.equal(f.modal.filteredRows().length, 1);
+    assert.equal(f.books[0].properties.description, "Complete");
     f.modal.onClose();
   });
   console.log(`${passed} library-update queue tests passed`);

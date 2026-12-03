@@ -1,6 +1,7 @@
 import { Book, Properties, strings } from "../books";
 
 export type UpdateFilter =
+  | "needs-attention"
   | "all"
   | "without-covers"
   | "missing-details"
@@ -89,4 +90,13 @@ export function missingBookDetails(book: Book): boolean {
     typeof synopsis !== "string" ||
     !synopsis.trim()
   );
+}
+
+/** Legacy series can be reviewed for an explicit structured replacement. */
+export function legacySeriesFormat(book: Book): boolean {
+  const series = book.properties.series;
+  return typeof series === "string"
+    ? !!series.trim()
+    : Array.isArray(series) &&
+        series.some((s) => typeof s === "string" && !!s.trim());
 }

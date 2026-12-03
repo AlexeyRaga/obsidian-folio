@@ -17,7 +17,10 @@ import {
   STATUSES,
   text,
   UserPatch,
+  seriesMemberships,
+  seriesLabel,
 } from "../books";
+import { groupBySeries, seriesPosition } from "../series";
 import { catalogLinks } from "../metadata/enrichment";
 import { suggestions } from "../util/suggest";
 import { measure, stampWidth } from "../util/panewidth";
@@ -34,10 +37,12 @@ export interface LibraryHost {
     libraryLayout: "grid" | "dense" | "list";
     librarySort: "title" | "author" | "rating";
     librarySortFlip: boolean;
+    libraryGroupSeries?: boolean;
   };
   books(): Book[];
   update(path: string, patch: UserPatch): Promise<void>;
-  openNote(path: string, source: string): Promise<void>;
+  openNote(path: string, source: string, newTab?: boolean): Promise<void>;
+  editSeries(book: Book): void;
   cover(el: HTMLElement, book: Book): void;
   catalogDialog(existing?: Book): void;
   chooseLocalCover(book: Book): void;
@@ -46,6 +51,7 @@ export interface LibraryHost {
     layout: "grid" | "dense" | "list",
     sort: string,
     flip: boolean,
+    groupSeries?: boolean,
   ): Promise<void>;
 }
 
@@ -64,6 +70,8 @@ export class FolioView extends ItemView {
   private scroll = 0;
   private layout: "grid" | "dense" | "list" = "grid";
   private sortFlip = false;
+  private groupSeries = false;
+  private collapsedSeries = new Set<string>();
   private scroller?: HTMLElement;
   private chrome?: HTMLElement;
   private side?: HTMLElement;
@@ -92,6 +100,7 @@ export class FolioView extends ItemView {
     this.layout = plugin.settings.libraryLayout;
     this.query.sort = plugin.settings.librarySort;
     this.sortFlip = plugin.settings.librarySortFlip;
+    this.groupSeries = plugin.settings.libraryGroupSeries === true;
   }
   getViewType(): string {
     return FOLIO_VIEW;
@@ -560,6 +569,21 @@ export class FolioView extends ItemView {
       sort.createSpan({ cls: "folio-sort-dir" }),
       descending ? "arrow-down" : "arrow-up",
     );
+    const group = this.iconButton(bar, "Group by series", "library", () => {
+      this.groupSeries = !this.groupSeries;
+      void this.plugin.saveViewPreferences(
+        this.layout,
+        this.query.sort,
+        this.sortFlip,
+        this.groupSeries,
+      );
+      this.paintResults();
+      this.paintChrome();
+    });
+    group.className = "folio-chip folio-group-series";
+    group.toggleClass("is-active", this.groupSeries);
+    group.setAttr("aria-pressed", String(this.groupSeries));
+    group.title = "Group by series; books within a series follow volume order";
     const like = this.iconButton(bar, "Liked", "heart", () => {
       this.query.liked = !this.query.liked;
       this.paintResults();
@@ -619,8 +643,69 @@ export class FolioView extends ItemView {
       });
       return;
     }
+    if (this.groupSeries) {
+      for (const group of groupBySeries(rows, all)) {
+        const section = this.result.createEl("section", {
+          cls: "folio-series-group",
+        });
+        const heading = section.createEl("h3", { cls: "folio-series-heading" });
+        const toggle = heading.createEl("button", {
+          cls: "folio-series-toggle",
+          attr: {
+            type: "button",
+            "aria-expanded": String(!this.collapsedSeries.has(group.key)),
+          },
+        });
+        const icon = toggle.createSpan({ cls: "folio-series-chevron" });
+        const label = toggle.createSpan({ cls: "folio-series-label" });
+        label.createSpan({ text: group.title });
+        if (group.authors)
+          label.createSpan({ cls: "folio-series-author", text: group.authors });
+        toggle.createSpan({
+          cls: "folio-series-count",
+          text: `${group.books.length} ${group.books.length === 1 ? "book" : "books"}`,
+        });
+        const content = section.createDiv({ cls: "folio-series-books" });
+        content.id = `folio-series-${crypto.randomUUID()}`;
+        toggle.setAttr("aria-controls", content.id);
+        const update = () => {
+          const collapsed = this.collapsedSeries.has(group.key);
+          content.hidden = collapsed;
+          toggle.setAttr("aria-expanded", String(!collapsed));
+          setIcon(icon, collapsed ? "chevron-right" : "chevron-down");
+        };
+        let rendered = false;
+        const renderBooks = () => {
+          if (!rendered && !this.collapsedSeries.has(group.key)) {
+            this.paintBookGrid(
+              content,
+              group.books,
+              group.title,
+              group.positions,
+            );
+            rendered = true;
+          }
+        };
+        toggle.onclick = () => {
+          if (this.collapsedSeries.has(group.key))
+            this.collapsedSeries.delete(group.key);
+          else this.collapsedSeries.add(group.key);
+          renderBooks();
+          update();
+        };
+        renderBooks();
+        update();
+      }
+    } else this.paintBookGrid(this.result, rows);
+  }
+  private paintBookGrid(
+    parent: HTMLElement,
+    rows: Book[],
+    seriesName?: string,
+    positions?: ReadonlyMap<string, number | undefined>,
+  ): void {
     // Adapted from Reel renderPosterGrid: poster, fixed corner marks, caption, tap to details.
-    const grid = this.result.createDiv({
+    const grid = parent.createDiv({
       cls: this.layout === "list" ? "folio-list" : "folio-grid",
     });
     for (const b of rows) {
@@ -681,6 +766,16 @@ export class FolioView extends ItemView {
       });
       caption.createDiv({ cls: "folio-cell-title", text: b.title });
       caption.createDiv({ cls: "folio-cell-year", text: b.author.join(", ") });
+      if (this.groupSeries && seriesMemberships(b.properties).length) {
+        const volume = positions
+          ? positions.get(b.path)
+          : seriesPosition(b, seriesName);
+        if (volume !== undefined)
+          caption.createDiv({
+            cls: "folio-cell-volume",
+            text: `Book ${volume}`,
+          });
+      }
       caption.createDiv({
         cls: "folio-cell-status",
         text:
@@ -788,8 +883,61 @@ export class FolioView extends ItemView {
       "Open note",
       "file-text",
       () => void this.plugin.openNote(b.path, b.path).catch(() => this.fail()),
-      true,
-    );
+    ).addClass("folio-open-note");
+    const more = this.iconButton(bar, "More actions", "ellipsis", () => {
+      const menu = new Menu().setUseNativeMenu(false);
+      menu.addItem((i) =>
+        i
+          .setTitle("Open note")
+          .setIcon("file-text")
+          .onClick(
+            () =>
+              void this.plugin
+                .openNote(b.path, b.path, false)
+                .catch(() => this.fail()),
+          ),
+      );
+      menu.addItem((i) =>
+        i
+          .setTitle("Open note in new tab")
+          .setIcon("file-plus")
+          .onClick(
+            () =>
+              void this.plugin
+                .openNote(b.path, b.path, true)
+                .catch(() => this.fail()),
+          ),
+      );
+      menu.addSeparator();
+      menu.addItem((i) =>
+        i
+          .setTitle("Edit series…")
+          .setIcon("library")
+          .onClick(() => this.plugin.editSeries(b)),
+      );
+      menu.addItem((i) =>
+        i
+          .setTitle("Copy link")
+          .setIcon("link")
+          .onClick(() => {
+            const file = this.app.vault.getAbstractFileByPath(b.path);
+            if (!(file instanceof TFile)) {
+              this.fail();
+              return;
+            }
+            const link = this.app.fileManager.generateMarkdownLink(
+              file,
+              b.path,
+            );
+            void navigator.clipboard
+              .writeText(link)
+              .catch(() => new Notice("Folio: could not copy the note link."));
+          }),
+      );
+      const bounds = more.getBoundingClientRect();
+      menu.showAtPosition({ x: bounds.left, y: bounds.bottom });
+    });
+    more.addClass("folio-more-actions");
     const page = root.createDiv({ cls: "folio-detail-page" });
     const hero = page.createDiv({ cls: "folio-hero" });
     const poster = hero.createDiv({ cls: "folio-hero-poster" });
@@ -809,10 +957,8 @@ export class FolioView extends ItemView {
       title.createSpan({ cls: "folio-dim", text: ` ${b.published}` });
     const sub = body.createDiv({ cls: "folio-hero-sub" });
     sub.createSpan({ text: b.author.join(", ") });
-    if (b.series)
-      sub.createSpan({
-        text: `${b.series}${text(b.properties["position-in-series"]) ? ` · Book ${text(b.properties["position-in-series"])}` : ""}`,
-      });
+    for (const entry of seriesMemberships(b.properties))
+      sub.createSpan({ text: seriesLabel(entry) });
     const genres = body.createDiv({ cls: "folio-hero-genres" });
     for (const name of b.genre) {
       const g = genres.createEl("button", {

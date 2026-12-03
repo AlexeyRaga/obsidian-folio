@@ -62,7 +62,7 @@ npm run build
 npm run package
 ```
 
-Installable development artifact: `dist/folio-0.8.4.zip`. MIT attribution is included. Develop and verify with synthetic cards in a separate test vault.
+Installable development artifact: `dist/folio-0.8.12.zip`. MIT attribution is included. Develop and verify with synthetic cards in a separate test vault.
 
 ## Isolated verification
 
@@ -127,3 +127,66 @@ Finished/Paused/Abandoned. No dates or reading-history events are inferred.
 Closing stops further requests; reopening refreshes the current library and retains this session's proposals across note renames. Restarting/reloading the plugin discards pending proposals. The detail screen shows a collapsible synopsis, clickable catalog sources and pinned Library/Open note navigation. See [metadata workflows](docs/METADATA.md) and [provider review](docs/PROVIDERS.md).
 
 For your own image, open a book and choose **Choose local cover** → **Choose from vault** or **Upload image**, review the preview and **Save cover**. Local covers are kept during automatic updates.
+
+## Series grouping
+
+Use **Group by series** in the Library toolbar to display collapsible series
+sections in Covers, Dense or List view. Each section shows the author and the
+number of books matching the current search/filters. Books follow numeric
+series membership order (`position` in the structured list, or legacy
+`position-in-series`); missing or ambiguous volume numbers appear last.
+Ties and **No series** retain the selected library sort. Series sections are
+alphabetical, with **No series** last. A shared saved Litres series ID groups books across authors. Without an
+unambiguous provider identity, same-name series with different author sets
+stay separate; unknown authors remain conservative.
+The grouping preference is saved; collapsed sections are remembered within the
+current view. Grouping does not move files or modify book properties.
+
+Optional isolated native verification: `node scripts/verify-series-ui.mjs` after
+preparing and opening Folio-Test-Vault. It refuses other vaults and creates only
+synthetic notes under that vault's Series QA folder.
+
+Multiple series are stored in one property, with independent optional book numbers:
+
+```yaml
+series:
+  - name: Example cycle
+    position: 4
+  - name: Publisher collection
+```
+
+A book can appear in several sections; the library total counts unique notes.
+Plain legacy `series: Example cycle` with `position-in-series: 4` still works.
+Catalog updates propose the complete structured list; existing values require
+explicit replacement. Applying that replacement removes the obsolete standalone
+`position-in-series` in the same frontmatter transaction. Provider identities stay
+in `metadata-field-sources.series`, outside the user-facing series list.
+Edit structured values in YAML source; Obsidian's standard Properties panel does
+not provide a full editor for nested objects.
+
+Library updates default to **Needs attention**, showing missing covers/details,
+legacy series formats, protected metadata replacements and failures. **All books**
+shows the complete queue. **Update all** checks every unprocessed book, including
+ones hidden by the current display filter; after completion the queue returns to
+the first Needs attention page. Existing values are never automatically replaced.
+Rows explain available changes, and **Review** opens a fetched edition directly
+in the metadata preview. A complete card with no differences stays out of the
+attention list; source-unavailable facts are distinguished from up-to-date data.
+
+## Editing series
+
+Open a book, choose **… → Edit series…**, then add, remove or rename series and
+set an optional nonnegative book number for each. Suggestions come from existing
+library series. **Save** writes the structured property; **Cancel** leaves it
+unchanged. Duplicate names and invalid numbers are rejected. Saving checks for
+concurrent changes to the book/source/series. Manual series values, including an
+explicit empty list, are not automatically replaced by catalog updates.
+
+The detail toolbar keeps **Open note** visible. **…** also offers **Open note**,
+**Open note in new tab**, and **Copy link**.
+
+Manual/legacy memberships without provider IDs join an existing provider series
+shelf when the normalized series name and complete author set identify exactly
+one known source series. Ambiguous IDs remain separate. Matching uses the full
+library so filtering cannot create a false unique match; no provenance is
+invented or written back to the note.

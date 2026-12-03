@@ -1,6 +1,12 @@
 import { App, Modal, Notice, TFile, setIcon } from "obsidian";
-import { Book, Properties } from "../books";
-import { Candidate, Change, isAudio, Provider } from "../metadata/catalog";
+import { Book, Properties, seriesLabel, seriesMemberships } from "../books";
+import {
+  Candidate,
+  Change,
+  isSeriesFormatChange,
+  isAudio,
+  Provider,
+} from "../metadata/catalog";
 import { CatalogClient } from "../metadata/client";
 import { enrichmentChanges } from "../metadata/enrichment";
 import { MetadataRepository } from "../metadata/repository";
@@ -12,7 +18,8 @@ const labels: Record<string, string> = {
   published: "Edition publication date",
   "original-published-year": "Original publication year",
   "written-year": "Written year",
-  series: "Series",
+  series: "Series and book numbers",
+
   "position-in-series": "Volume / position in series",
   publisher: "Publisher",
   isbn: "ISBN",
@@ -23,7 +30,13 @@ const display = (v: unknown): string =>
   v === undefined || v === null
     ? "Not set"
     : Array.isArray(v)
-      ? v.join(", ")
+      ? v
+          .map((item) =>
+            item && typeof item === "object" && typeof item.name === "string"
+              ? seriesLabel(item)
+              : String(item),
+          )
+          .join("; ")
       : String(v);
 export class CatalogModal extends Modal {
   private provider: Provider;
@@ -41,6 +54,7 @@ export class CatalogModal extends Modal {
     private existing?: Book,
     private coverOnly = false,
     private closed?: () => void,
+    private initialCandidate?: Candidate,
   ) {
     super(app);
     this.provider =
@@ -55,7 +69,9 @@ export class CatalogModal extends Modal {
   onOpen(): void {
     this.alive = true;
     this.modalEl.addClass("folio-modal", "folio-catalog-modal", "folio-search");
-    this.searchScreen();
+    if (this.initialCandidate)
+      this.preview(structuredClone(this.initialCandidate));
+    else this.searchScreen();
   }
   onClose(): void {
     this.closed?.();
@@ -428,13 +444,31 @@ export class CatalogModal extends Modal {
         change.selected = check.checked;
         refreshApply();
       };
-      row.createEl("th", { text: labels[change.key] ?? change.key });
-      row.createEl("td", { text: display(change.before) });
+      const field = row.createEl("th", {
+        text: isSeriesFormatChange(change)
+          ? "Series storage format"
+          : (labels[change.key] ?? change.key),
+      });
+      if (isSeriesFormatChange(change))
+        field.createDiv({
+          cls: "folio-hint",
+          text: "Same series and book number; convert to structured properties.",
+        });
+      row.createEl("td", {
+        text: display(
+          change.key === "series"
+            ? seriesMemberships({
+                series: change.before,
+                "position-in-series": change.legacyPositionBefore,
+              })
+            : change.before,
+        ),
+      });
       row.createEl("td", { text: display(change.after) });
     }
     if (!changes.length && !this.coverOnly)
       root.createEl("p", {
-        text: "No metadata changes available for this selection.",
+        text: "Metadata is already up to date.",
       });
     let selectedCover: string | undefined;
     let coverBusy = false;

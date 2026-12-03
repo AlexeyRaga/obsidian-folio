@@ -9,6 +9,7 @@ import {
   availableCover,
   coverLink,
   missingBookDetails,
+  legacySeriesFormat,
   reconcileUpdateQueue,
   UpdateFilter,
 } from "../metadata/update-queue";
@@ -22,6 +23,7 @@ interface Row {
   state: string;
   selected: boolean;
   imageError?: boolean;
+  metadataReview?: boolean;
 }
 export class BatchCoversModal extends Modal {
   private rows: Row[];
@@ -29,7 +31,7 @@ export class BatchCoversModal extends Modal {
   private noteRename?: EventRef;
   private fileChanges: EventRef[] = [];
   private page = 0;
-  private filter: UpdateFilter = "all";
+  private filter: UpdateFilter = "needs-attention";
   private get withoutCovers(): boolean {
     return this.filter === "without-covers";
   }
@@ -56,7 +58,11 @@ export class BatchCoversModal extends Modal {
     private client: CatalogClient,
     private repository: MetadataRepository,
     private refreshBooks: () => Book[],
-    private review: (book: Book, done: () => void) => void,
+    private review: (
+      book: Book,
+      done: () => void,
+      candidate?: Candidate,
+    ) => void,
     private closed: () => void,
   ) {
     super(app);
@@ -147,6 +153,21 @@ export class BatchCoversModal extends Modal {
       selected: false,
       coverWasAvailable: this.coverAvailable(book),
     }));
+    for (const row of this.rows) {
+      if (row.candidate?.fields && this.fillMetadata) {
+        row.metadataReview = enrichmentChanges(
+          row.book.properties,
+          row.candidate,
+        ).some((c) => !c.selected);
+        if (row.metadataReview && !/failed|Updating|Saving/.test(row.state))
+          row.state = "Metadata changes available — Review";
+        else if (
+          !row.metadataReview &&
+          row.state === "Metadata changes available — Review"
+        )
+          row.state = "Already up to date";
+      }
+    }
   }
   private reconcileCovers(): void {
     this.syncRows();
@@ -187,6 +208,16 @@ export class BatchCoversModal extends Modal {
   private filteredRows(): Row[] {
     this.syncRows();
     return this.rows.filter((row) => {
+      if (this.filter === "needs-attention")
+        return (
+          !this.coverAvailable(row.book) ||
+          missingBookDetails(row.book) ||
+          legacySeriesFormat(row.book) ||
+          row.metadataReview === true ||
+          row.proposal?.confidence === "Needs review" ||
+          !!row.imageError ||
+          /failed|No reliable|Review|unavailable/i.test(row.state)
+        );
       if (this.filter === "without-covers")
         return !this.coverAvailable(row.book);
       if (this.filter === "missing-details")
@@ -194,6 +225,7 @@ export class BatchCoversModal extends Modal {
       if (this.filter === "needs-review")
         return (
           (hasCover(row.book) && !this.coverAvailable(row.book)) ||
+          row.metadataReview === true ||
           row.proposal?.confidence === "Needs review" ||
           /failed|No reliable|Review|unavailable/i.test(row.state)
         );
@@ -240,8 +272,8 @@ export class BatchCoversModal extends Modal {
     this.button(
       toolbar,
       "Update all",
-      () => void this.search(this.rows.length),
-      this.busy || !rows.length,
+      () => void this.search(this.rows.length, true),
+      this.busy || !this.rows.length,
     );
     this.button(
       toolbar,
@@ -280,6 +312,7 @@ export class BatchCoversModal extends Modal {
       attr: { "aria-label": "Library update filter" },
     });
     for (const [value, label] of [
+      ["needs-attention", "Needs attention"],
       ["all", "All books"],
       ["without-covers", "Without covers"],
       ["missing-details", "Missing details"],
@@ -312,7 +345,9 @@ export class BatchCoversModal extends Modal {
       list.createEl("p", {
         cls: "folio-hint",
         text: this.rows.length
-          ? "No books match this filter."
+          ? this.filter === "needs-attention"
+            ? "No known issues need attention. Use Update all to check catalog updates, or All books to see every book."
+            : "No books match this filter."
           : "No books in the library.",
       });
     for (const row of rows.slice(this.page * 10, this.page * 10 + 10)) {
@@ -329,7 +364,11 @@ export class BatchCoversModal extends Modal {
       check.checked = row.state === "Applied" || row.selected;
       check.disabled =
         this.busy ||
-        (!row.proposal && !row.candidate) ||
+        (!row.proposal &&
+          (!row.candidate ||
+            !enrichmentChanges(row.snapshot, row.candidate).some(
+              (c) => c.selected,
+            ))) ||
         row.state === "Applied" ||
         !!row.imageError ||
         (!!row.proposal && !this.images.has(row.proposal.url));
@@ -341,6 +380,24 @@ export class BatchCoversModal extends Modal {
       const body = item.createDiv({ cls: "folio-batch-body" });
       body.createEl("strong", { text: row.book.title });
       body.createDiv({ text: row.state });
+      if (row.metadataReview && row.candidate) {
+        const names = enrichmentChanges(row.book.properties, row.candidate)
+          .filter((c) => !c.selected)
+          .map((c) =>
+            c.key === "series"
+              ? "Series and book numbers"
+              : c.key.replace(/-/g, " "),
+          );
+        body.createDiv({
+          cls: "folio-hint",
+          text: `Available changes: ${names.join(", ")}. Use Review to choose replacements.`,
+        });
+      }
+      if (legacySeriesFormat(row.book))
+        body.createDiv({
+          cls: "folio-hint",
+          text: "Legacy series format — use Review to choose the complete series list.",
+        });
       if (hasCover(row.book) && !this.coverAvailable(row.book))
         body.createDiv({
           cls: "folio-hint",
@@ -439,11 +496,27 @@ export class BatchCoversModal extends Modal {
             (b) => b.path === row.book.path,
           );
           if (book)
-            this.review(book, () => {
-              if (!this.alive) return;
-              this.reconcileCovers();
-              this.render();
-            });
+            this.review(
+              book,
+              () => {
+                if (!this.alive) return;
+                this.reconcileCovers();
+                const current = this.refreshBooks().find(
+                  (b) => b.path === row.book.path,
+                );
+                if (current && row.candidate) {
+                  row.metadataReview = enrichmentChanges(
+                    current.properties,
+                    row.candidate,
+                  ).some((c) => !c.selected);
+                  row.state = row.metadataReview
+                    ? "Metadata changes available — Review"
+                    : "Already up to date";
+                }
+                this.render();
+              },
+              row.candidate,
+            );
         },
         this.busy,
       );
@@ -491,13 +564,19 @@ export class BatchCoversModal extends Modal {
     );
     root.scrollTop = scroll;
   }
-  private async search(limit = 10): Promise<void> {
+  private async search(limit = 10, allBooks = false): Promise<void> {
     if (this.busy) return;
     this.busy = true;
     this.stop = false;
     this.reconcileCovers();
-    const batch = this.filteredRows()
-      .filter((row) => row.state !== "Proposal ready")
+    const batch = (allBooks ? this.rows : this.filteredRows())
+      .filter(
+        (row) =>
+          row.state !== "Proposal ready" &&
+          !(row.state === "Applied" && row.candidate) &&
+          row.state !== "Already up to date" &&
+          !row.metadataReview,
+      )
       .slice(0, limit);
     let done = 0;
     try {
@@ -543,11 +622,15 @@ export class BatchCoversModal extends Modal {
                     reason: "Previously selected edition.",
                   }
                 : undefined;
-            const changes = this.fillMetadata
-              ? enrichmentChanges(row.snapshot, candidate).filter(
-                  (change) => change.selected,
-                )
+            const availableChanges = this.fillMetadata
+              ? enrichmentChanges(row.snapshot, candidate)
               : [];
+            const changes = availableChanges.filter(
+              (change) => change.selected,
+            );
+            row.metadataReview = availableChanges.some(
+              (change) => !change.selected,
+            );
             if (changes.length || row.proposal) {
               try {
                 await this.applyRow(row);
@@ -559,7 +642,11 @@ export class BatchCoversModal extends Modal {
               row.state =
                 hasCover(current) && !this.coverAvailable(current)
                   ? "Cover file unavailable — use Review to replace it"
-                  : "No missing details supplied by this edition";
+                  : row.metadataReview
+                    ? "Metadata changes available — Review"
+                    : missingBookDetails(current)
+                      ? "Some details are unavailable from this edition"
+                      : "Already up to date";
             continue;
           }
           if (hasCover(current)) {
@@ -603,6 +690,10 @@ export class BatchCoversModal extends Modal {
           : "Updates complete. Review uncertain editions and unavailable covers.";
     } finally {
       this.busy = false;
+      if (!this.stop && this.alive) {
+        this.filter = "needs-attention";
+        this.page = 0;
+      }
       this.render();
     }
   }
@@ -627,7 +718,11 @@ export class BatchCoversModal extends Modal {
       coverURL,
     );
     row.book = { ...row.book, path };
-    row.state = "Applied";
+    row.proposal = undefined;
+    row.metadataReview = changes.some((c) => !c.selected);
+    row.state = row.metadataReview
+      ? "Metadata changes available — Review"
+      : "Applied";
     row.selected = false;
   }
   private async apply(): Promise<void> {

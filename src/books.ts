@@ -29,6 +29,53 @@ export const strings = (v: unknown): string[] =>
   );
 export const text = (v: unknown): string | undefined =>
   typeof v === "string" || typeof v === "number" ? String(v) : undefined;
+export interface SeriesMembership {
+  name: string;
+  position?: number;
+}
+export function volumeNumber(raw: unknown): number | undefined {
+  if (typeof raw !== "number" && typeof raw !== "string") return;
+  if (typeof raw === "string" && !/^\d+(?:\.\d+)?$/.test(raw.trim())) return;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 ? n : undefined;
+}
+export function seriesMemberships(p: Properties): SeriesMembership[] {
+  const raw = p.series;
+  if (Array.isArray(raw)) {
+    const entries: SeriesMembership[] = [];
+    for (const v of raw) {
+      if (!v || typeof v !== "object" || Array.isArray(v)) continue;
+      const r = v as Properties;
+      if (typeof r.name !== "string" || !r.name.trim()) continue;
+      const entry: SeriesMembership = { name: r.name.trim() };
+      const position = volumeNumber(r.position);
+      if (position !== undefined) entry.position = position;
+      if (
+        !entries.some(
+          (e) =>
+            e.name.normalize("NFC").toLowerCase() ===
+            entry.name.normalize("NFC").toLowerCase(),
+        )
+      )
+        entries.push(entry);
+    }
+    // An explicit empty list means no series; malformed values don't hide legacy data.
+    if (!raw.length || entries.length) return entries;
+  }
+  const names = strings(p.series)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return names.map((name) => ({
+    name,
+    ...(names.length === 1 &&
+    volumeNumber(p["position-in-series"]) !== undefined
+      ? { position: volumeNumber(p["position-in-series"]) }
+      : {}),
+  }));
+}
+export function seriesLabel(entry: SeriesMembership): string {
+  return `${entry.name}${entry.position === undefined ? "" : ` · Book ${entry.position}`}`;
+}
 export function readBook(path: string, p: Properties): Book | undefined {
   if (p.type !== "book") return;
   const rawStatus = text(p.status);
@@ -38,7 +85,7 @@ export function readBook(path: string, p: Properties): Book | undefined {
     author: strings(p.author),
     genre: strings(p.genre),
     lists: strings(p.lists),
-    series: text(p.series),
+    series: seriesMemberships(p)[0]?.name,
     status: STATUSES.find((s) => s.toLowerCase() === rawStatus?.toLowerCase()),
     rawStatus,
     rating:
@@ -93,7 +140,13 @@ export function queryBooks(books: Book[], q: Query): Book[] {
     .filter(
       (b) =>
         (!needle ||
-          [b.title, ...b.author, ...b.genre, b.series, ...b.lists]
+          [
+            b.title,
+            ...b.author,
+            ...b.genre,
+            ...seriesMemberships(b.properties).map((s) => s.name),
+            ...b.lists,
+          ]
             .filter(Boolean)
             .join(" ")
             .toLocaleLowerCase()

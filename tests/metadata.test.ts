@@ -5,6 +5,7 @@ import {
   flightText,
   genres,
   isAudio,
+  isSeriesFormatChange,
   namedJSON,
   object,
   parseLitresDetail,
@@ -109,13 +110,122 @@ test("Real English work and edition keep separate identities", () => {
 });
 test("Public Russian series payload identifies volume 1", () => {
   assert.equal(ru.title, "Ночной Дозор");
-  assert.equal(ru.fields.series, "Дозоры");
-  assert.equal(ru.fields["position-in-series"], 1);
+  assert.deepEqual(ru.fields.series, [{ name: "Дозоры", position: 1 }]);
+  assert.equal(ru.fields["position-in-series"], undefined);
   assert.equal(ru.fields.language, "ru");
   assert.equal(ru.fields.published, "2010");
   assert.equal(ru.fields["written-year"], 1998);
   assert.equal(ru.fields["catalog-pages"], 410);
   assert.deepEqual(ru.fields.author, ["Сергей Лукьяненко"]);
+});
+test("A numbered story cycle survives an additional unnumbered publisher series", () => {
+  // Public initialArt subset from Litres edition 66460246 (2026-12-03).
+  const series = [
+    { id: 425357, name: "Архив Буресвета", art_order: 4 },
+    { id: 235348, name: "Звезды новой фэнтези", art_order: null },
+  ];
+  const art = { ...object(detail.initialArt), series };
+  const parsed = parseLitresDetail(
+    flight({ initialArt: art }),
+    litresSearch.find((c) => c.id === String(object(detail.initialArt).id))!,
+  );
+  assert.deepEqual(parsed.fields.series, [
+    { name: "Архив Буресвета", position: 4 },
+    { name: "Звезды новой фэнтези" },
+  ]);
+  assert.equal(parsed.fields["position-in-series"], undefined);
+  const changes = previewMetadata({}, parsed);
+  const memberships = changes.find((c) => c.key === "series");
+  assert.ok(memberships?.selected);
+  assert.deepEqual(memberships.after, [
+    { name: "Архив Буресвета", position: 4 },
+    { name: "Звезды новой фэнтези" },
+  ]);
+  assert.ok(!changes.some((c) => c.key === "position-in-series"));
+});
+test("Multiple numbered and unnumbered series are retained independently", () => {
+  for (const series of [
+    [
+      { name: "Cycle A", art_order: 1 },
+      { name: "Cycle B", art_order: 2 },
+    ],
+    [
+      { name: "Collection A", art_order: null },
+      { name: "Collection B", art_order: null },
+    ],
+  ]) {
+    const art = { ...object(detail.initialArt), series };
+    const parsed = parseLitresDetail(
+      flight({ initialArt: art }),
+      litresSearch.find((c) => c.id === String(object(detail.initialArt).id))!,
+    );
+    assert.deepEqual(
+      parsed.fields.series,
+      series.map((s) => ({
+        name: s.name,
+        ...(s.art_order !== null ? { position: s.art_order } : {}),
+      })),
+    );
+    assert.equal(parsed.fields["position-in-series"], undefined);
+  }
+});
+test("Structured series replacement is explicit, atomic and preserves unrelated properties", () => {
+  const current = {
+    series: "Manual cycle",
+    "position-in-series": 7,
+    custom: "keep",
+  } as Record<string, unknown>;
+  const changes = previewMetadata(current, ru);
+  const change = changes.find((c) => c.key === "series")!;
+  assert.equal(change.selected, false);
+  change.selected = true;
+  applyMetadata(current, [change], ru, undefined);
+  assert.deepEqual(current.series, [{ name: "Дозоры", position: 1 }]);
+  assert.equal(current["position-in-series"], undefined);
+  assert.equal(current.custom, "keep");
+  assert.deepEqual(
+    object(object(current["metadata-field-sources"]).series).identities,
+    [{ name: "Дозоры", provider: "litres", id: "728" }],
+  );
+});
+test("Concurrent legacy series-position edits reject structured replacement before mutation", () => {
+  const current: Record<string, unknown> = {
+    series: "Old cycle",
+    "position-in-series": 1,
+  };
+  const change = previewMetadata(current, ru).find((c) => c.key === "series")!;
+  change.selected = true;
+  current["position-in-series"] = 2;
+  assert.throws(
+    () => applyMetadata(current, [change], ru, undefined),
+    /position changed/,
+  );
+  assert.deepEqual(current, { series: "Old cycle", "position-in-series": 2 });
+});
+test("Series format previews distinguish conversion from a changed book number", () => {
+  const base = {
+    key: "series",
+    before: "Cycle",
+    legacyPositionBefore: 2,
+    after: [{ name: "Cycle", position: 2 }],
+    selected: false,
+  };
+  assert.equal(isSeriesFormatChange(base), true);
+  assert.equal(
+    isSeriesFormatChange({ ...base, after: [{ name: "Cycle", position: 3 }] }),
+    false,
+  );
+  assert.equal(
+    isSeriesFormatChange({ ...base, legacyPositionBefore: undefined }),
+    false,
+  );
+  assert.equal(
+    isSeriesFormatChange({
+      ...base,
+      after: [{ name: "Cycle", position: 2 }, { name: "Other" }],
+    }),
+    false,
+  );
 });
 test("Audio search hits cannot become text-book candidates", () => {
   assert.ok(litresSearch.length > 0);

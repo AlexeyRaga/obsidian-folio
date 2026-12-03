@@ -12,7 +12,7 @@ Cover preview comes from catalog image endpoints only. Applying reuses validated
 
 Open Library uses documented work search, work/edition JSON and edition listing endpoints. Search candidates have work IDs, while edition choices have separate edition IDs. Work-level metadata supplies neither edition language, publisher/page count nor an arbitrary edition cover. Unknown publication dates such as `xxxx` are omitted. Subjects are restricted to a small explicit genre vocabulary; unrecognized subjects remain absent rather than being imported as genres. Audio formats and explicitly audio-labeled titles cannot be applied as text editions.
 
-Litres reads structured data embedded in anonymous public catalog/search pages. JSON string chunks and bounded Flight record/path references are decoded without executing JavaScript; only the observed `searchData`, `initialArt`, and matching Book JSON-LD records are interpreted. Text-book records are selected explicitly; audiobook hits are omitted. A single supplied series and its `art_order` are retained; multiple series are not arbitrarily collapsed. Genre categories come from `genres`, never arbitrary `tags`. This is a web-schema adapter, not a contracted/stable authenticated partner API; schema changes and network/rate-limit failures surface as errors and can be retried. A 20-second waiting timeout keeps a stalled request from holding the UI indefinitely; the underlying native request cannot be canceled through the current Obsidian requestUrl API. No account or book-file API is called.
+Litres reads structured data embedded in anonymous public catalog/search pages. JSON string chunks and bounded Flight record/path references are decoded without executing JavaScript; only the observed `searchData`, `initialArt`, and matching Book JSON-LD records are interpreted. Text-book records are selected explicitly; audiobook hits are omitted. All named series are retained as a structured list, with each explicit `art_order` attached to its own series. Unnumbered publisher collections are kept without invented positions. Genre categories come from `genres`, never arbitrary `tags`. This is a web-schema adapter, not a contracted/stable authenticated partner API; schema changes and network/rate-limit failures surface as errors and can be retried. A 20-second waiting timeout keeps a stalled request from holding the UI indefinitely; the underlying native request cannot be canceled through the current Obsidian requestUrl API. No account or book-file API is called.
 
 Public payload subsets and their source URLs are recorded in `tests/fixtures/README.md`. Live verification used Jane Austen's Pride and Prejudice (work OL66554W, selected hardcover OL50444320M) and Сергей Лукьяненко's Ночной Дозор (Litres 119466, Дозоры volume 1). Full book files and reading samples were not requested.
 
@@ -96,3 +96,37 @@ A book's detail actions include Choose local cover. Choose from vault searches e
 An existing vault image is linked in place. Uploads are copied into Books/Covers using a local content hash; existing attachments are never overwritten or deleted. The book's cover source becomes local and obsolete cover URL/edition attribution is removed. Bibliographic provider IDs and all unrelated field provenance remain. Only cover-related properties change via processFrontMatter, with checks for concurrent cover edits, note source rebinding and image modifications after preview. Automated enrichment preserves these local covers.
 
 Choose from vault displays local image thumbnails, filenames and searchable/highlighted paths. Thumbnail loading is lazy and has a neutral unavailable-preview fallback; choosing/saving behavior is unchanged.
+
+## Multiple series — 0.8.7
+
+`series` is now a list of `{name, position?}` objects; `position` is an optional
+nonnegative numeric position within that specific series, not a split physical
+volume parsed from the title. Litres preserves every named series and each
+explicit art_order, including unnumbered publisher collections. Open Library
+retains all supplied series names without inventing positions. Provider/series IDs
+are recorded under metadata-field-sources.series.identities.
+
+Legacy scalar series/position-in-series and string-list series remain readable.
+No onload migration occurs. The metadata preview presents the entire series list
+as one selectable change; a nonempty legacy series is protected by default.
+Explicit application replaces series and removes position-in-series atomically,
+checking both old values against the preview first. Structured series never
+borrow the stale scalar position. Normal source/file identity and provenance
+conflict checks still apply. No separate series-memberships field is shipped.
+
+The same note appears on each applicable series shelf, ordered by that shelf's
+position. Search includes all series names; totals still count unique notes.
+Missing positions stay unknown. Same-name series author boundaries remain
+conservative. Use the detail screen’s … → Edit series… editor for nested series values; YAML
+source editing remains optional.
+
+## Manual series editor — 0.8.10
+
+The editor writes through processFrontMatter with a captured TFile identity,
+book/source/catalog identity guard and exact checks on prior series, legacy
+position and series provenance. Replacement files and concurrent edits reject
+before mutation; unrelated metadata and bodies remain untouched. Explicit Save
+removes the obsolete standalone position and marks series provenance as manual.
+Catalog fill-empty logic respects manual provenance even for an empty series list.
+Unchanged series names retain valid source identities for grouping; renaming or
+removing a series drops its old identity. No provider requests are made.

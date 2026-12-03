@@ -215,3 +215,12 @@ void main().catch((error) => {
   console.error(error);
   process.exitCode = 1;
 });
+
+assert.equal(
+  compareCover(book({ series: [{ name: "Cycle", position: 2 }] }), {
+    ...edition,
+    fields: { series: [{ name: "Cycle", position: 1 }] },
+  }).eligible,
+  false,
+);
+console.log("PASS Structured series reject a neighboring volume cover");
