@@ -117,6 +117,16 @@ export class RemarkableIntegration {
       () => !this.disposed && !this.syncRequest?.signal.aborted,
     );
   }
+  isConnected(): boolean {
+    try {
+      return (
+        UUID.test(this.settings.rootFolder) &&
+        !!this.secrets().getSecret(SECRET)
+      );
+    } catch {
+      return false;
+    }
+  }
   private secrets(): Secrets {
     const store = (this.app as App & { secretStorage?: Secrets }).secretStorage;
     if (
@@ -246,10 +256,16 @@ export class RemarkableIntegration {
       this.setSyncStatus(
         `${retryPending ? "Refresh incomplete. Failed items will be retried automatically when automatic sync is enabled." : "Refresh complete."} ${report.created} added, ${report.updated} updated; ${report.failed + annotations.failed} failed, ${report.conflicts + annotations.conflicts} conflicts.`,
       );
-      new Notice(
-        `Folio reMarkable: ${report.created} added, ${report.updated} updated, ${report.unchanged} unchanged, ${report.conflicts} conflicts, ${report.failed} failed. Annotations: ${annotations.updated} updated, ${annotations.unchanged} unchanged, ${annotations.empty} empty, ${annotations.conflicts} conflicts, ${annotations.failed} failed.`,
-        12000,
-      );
+      if (
+        !background ||
+        retryPending ||
+        report.conflicts > 0 ||
+        annotations.conflicts > 0
+      )
+        new Notice(
+          `Folio reMarkable: ${report.created} added, ${report.updated} updated, ${report.unchanged} unchanged, ${report.conflicts} conflicts, ${report.failed} failed. Annotations: ${annotations.updated} updated, ${annotations.unchanged} unchanged, ${annotations.empty} empty, ${annotations.conflicts} conflicts, ${annotations.failed} failed.`,
+          12000,
+        );
       return !retryPending;
     } catch (error) {
       if (this.disposed) return false;

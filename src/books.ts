@@ -127,6 +127,7 @@ export function applyUserPatch(p: Properties, patch: UserPatch): void {
   if (patch.liked !== undefined) p.liked = patch.liked;
 }
 export interface Query {
+  reader?: "present" | "absent";
   search: string;
   statuses: string[];
   genres: string[];
@@ -157,7 +158,8 @@ export function queryBooks(books: Book[], q: Query): Book[] {
           )) &&
         (!q.genres.length || q.genres.some((g) => b.genre.includes(g))) &&
         (!q.lists.length || q.lists.some((l) => b.lists.includes(l))) &&
-        (!q.liked || b.liked),
+        (!q.liked || b.liked) &&
+        (!q.reader || readerPresence(b.properties) === q.reader),
     )
     .sort((a, b) =>
       q.sort === "rating"
@@ -183,4 +185,74 @@ export function positionLabel(b: Book): string | undefined {
   )
     return;
   return `${p["remarkable-position-stale"] === true ? "Last known position" : "Position"}: page ${page} of ${total}${typeof percent === "number" && Number.isFinite(percent) && percent >= 0 && percent <= 100 ? ` (${percent}%)` : ""}`;
+}
+
+/** Aggregate catalog score, kept separate from the owner's rating. */
+export interface CatalogRating {
+  provider: "litres" | "openlibrary";
+  id: string;
+  scope: "work" | "edition";
+  url: string;
+  value: number;
+  scale: number;
+  count?: number;
+}
+export function catalogRating(value: unknown): CatalogRating | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return;
+  const r = value as CatalogRating;
+  const validIdentity =
+    r.provider === "litres"
+      ? r.scope === "edition" &&
+        /^\d+$/.test(r.id) &&
+        /^https:\/\/www\.litres\.ru\/book\/[a-z0-9-]+\/[a-z0-9-]+-\d+\/$/.test(
+          r.url,
+        ) &&
+        r.url.endsWith(`-${r.id}/`)
+      : r.provider === "openlibrary" &&
+        r.scope === "work" &&
+        /^OL\d+W$/.test(r.id) &&
+        r.url === `https://openlibrary.org/works/${r.id}`;
+  if (
+    !validIdentity ||
+    typeof r.value !== "number" ||
+    !Number.isFinite(r.value) ||
+    r.scale !== 5 ||
+    r.value < 0 ||
+    r.value > r.scale
+  )
+    return;
+  if (r.count !== undefined && (!Number.isSafeInteger(r.count) || r.count <= 0))
+    return;
+  return r;
+}
+export function catalogRatingLabel(value: unknown): string | undefined {
+  const r = catalogRating(value);
+  if (!r) return;
+  return `${r.provider === "litres" ? "Litres" : "Open Library"} ${Number(r.value.toFixed(2))} / ${r.scale} ★${r.count === undefined ? "" : ` · ${r.count.toLocaleString("en-US")} ratings`}${r.scope === "work" ? " · Work rating" : ""}`;
+}
+export function bookCatalogRating(p: Properties): CatalogRating | undefined {
+  const r = catalogRating(p["catalog-rating"]);
+  return r && p[`${r.provider}-${r.scope}-id`] === r.id ? r : undefined;
+}
+export type ReaderPresence = "present" | "absent" | "unknown" | "stale";
+/** Last saved presence; sync failures keep the previous known value. */
+export function readerPresence(p: Properties): ReaderPresence {
+  if (p["remarkable-present"] === true) return "present";
+  if (p["remarkable-present"] === false) return "absent";
+  if (typeof p["remarkable-uuid"] !== "string" || !p["remarkable-uuid"].trim())
+    return "absent";
+  return "unknown";
+}
+export const READER_PRESENCE_LABELS: Record<ReaderPresence, string> = {
+  present: "On reader",
+  absent: "Not on reader",
+  unknown: "Reader presence unknown",
+  stale: "Reader presence needs refresh",
+};
+
+/** Device position is useful in the UI only while reading or paused. */
+export function readingPositionLabel(book: Book): string | undefined {
+  return book.status === "Reading" || book.status === "Paused"
+    ? positionLabel(book)
+    : undefined;
 }

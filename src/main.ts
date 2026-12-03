@@ -84,6 +84,9 @@ export default class FolioPlugin extends Plugin {
       (candidate, closed) =>
         this.catalogDialog(undefined, false, closed, candidate, false),
       () => this.seriesBrowsers.delete(modal),
+      async (book, candidate, target) => {
+        await new SeriesEdit(this.app, book).addFromCatalog(candidate, target);
+      },
     );
     this.seriesBrowsers.add(modal);
     modal.open();
@@ -138,6 +141,12 @@ export default class FolioPlugin extends Plugin {
   catalog = new CatalogClient();
   metadata!: MetadataRepository;
   remarkable!: RemarkableIntegration;
+  readerSyncHealthy(): boolean {
+    return this.settings.remarkable.retryPending !== true;
+  }
+  readerConnected(): boolean {
+    return this.remarkable?.isConnected() ?? false;
+  }
   catalogDialog(
     existing?: Book,
     coverOnly = false,
@@ -248,7 +257,11 @@ export default class FolioPlugin extends Plugin {
     this.remarkable = new RemarkableIntegration(
       this.app,
       this.settings.remarkable,
-      () => this.saveData(this.settings),
+      async () => {
+        await this.saveData(this.settings);
+        for (const leaf of this.app.workspace.getLeavesOfType(VIEW))
+          if (leaf.view instanceof FolioView) leaf.view.refresh();
+      },
       () => this.settings.libraryFolder,
     );
     this.app.workspace.onLayoutReady(() => this.remarkable.start());

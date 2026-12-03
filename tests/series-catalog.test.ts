@@ -3,6 +3,8 @@ import { readBook } from "../src/books";
 import { CatalogClient, permittedCatalogURL } from "../src/metadata/client";
 import {
   libraryMatches,
+  bookInSeries,
+  unlinkedSeriesBooks,
   undiscoveredSeriesBooks,
   parseSeriesPage,
   parseSeriesSearch,
@@ -30,7 +32,13 @@ const page = flight({
     {
       endpointName: "getSeriesFacets",
       value: {
-        data: [art(2, 2), art(3, 1, true), art(1, 0.5)],
+        data: [
+          art(2, 2),
+          art(3, 1, true),
+          art(1, 0.5),
+          { ...art(4, 4), series: [{ id: 99, name: "Other cycle" }] },
+          { ...art(5, 5), series: [] },
+        ],
         pagination: { next_page: null },
       },
     },
@@ -121,6 +129,83 @@ assert.equal(
 );
 console.log(
   "PASS discovery hides every owned catalog identity and handles all-owned/empty catalogs without title guessing",
+);
+const target = {
+  name: "Synthetic cycle",
+  provider: "litres" as const,
+  id: "42",
+};
+assert.deepEqual(
+  undiscoveredSeriesBooks(parsed.items, books, target).map((c) => c.id),
+  ["1", "2"],
+);
+const linked = book("linked.md", {
+  "litres-edition-id": "1",
+  series: [{ name: "Synthetic cycle", position: 1 }],
+});
+assert.equal(bookInSeries(linked, target), true);
+assert.equal(
+  unlinkedSeriesBooks(parsed.items[0], [linked, ...books], target).length,
+  2,
+);
+assert.equal(
+  undiscoveredSeriesBooks([parsed.items[0]], [linked], target).length,
+  0,
+);
+const renamed = book("renamed.md", {
+  "litres-edition-id": "1",
+  series: [{ name: "Renamed cycle" }],
+  "metadata-field-sources": {
+    series: {
+      provider: "manual",
+      identities: [{ name: "Renamed cycle", provider: "litres", id: "42" }],
+    },
+  },
+});
+assert.equal(bookInSeries(renamed, target), true);
+assert.equal(
+  bookInSeries(renamed, { ...target, id: "99", name: "Renamed cycle" }),
+  false,
+);
+console.log(
+  "PASS owned books missing a membership remain actionable, linked copies are hidden, and series IDs take precedence",
+);
+const olCandidate = {
+  ...parsed.items[0],
+  provider: "openlibrary" as const,
+  id: "OL123W",
+  workId: "OL123W",
+  scope: "work" as const,
+  fields: {},
+};
+const olBook = book("ol.md", {
+  "openlibrary-work-id": "OL123W",
+  "openlibrary-edition-id": "OL456M",
+});
+const olTarget = {
+  name: "Selected OL cycle",
+  provider: "openlibrary" as const,
+};
+assert.equal(
+  undiscoveredSeriesBooks([olCandidate], [olBook], olTarget).length,
+  1,
+);
+assert.equal(unlinkedSeriesBooks(olCandidate, [olBook], olTarget).length, 1);
+assert.equal(
+  undiscoveredSeriesBooks(
+    [olCandidate],
+    [
+      book("ol.md", {
+        ...olBook.properties,
+        series: [{ name: "Selected OL cycle" }],
+      }),
+    ],
+    olTarget,
+  ).length,
+  0,
+);
+console.log(
+  "PASS Open Library work search finds owned editions missing the selected series and hides linked editions",
 );
 const urls: string[] = [];
 const client = new CatalogClient(async (url) => {

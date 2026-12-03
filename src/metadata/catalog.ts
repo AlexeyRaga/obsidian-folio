@@ -1,5 +1,6 @@
 import {
   Properties,
+  catalogRating,
   strings,
   text,
   volumeNumber,
@@ -168,6 +169,7 @@ export function parseOpenEdition(value: unknown, work: Candidate): Candidate {
       work.fields["metadata-description-url"];
     fields["metadata-description-id"] = work.fields["metadata-description-id"];
   }
+  put(fields, "catalog-rating", catalogRating(work.fields["catalog-rating"]));
   put(fields, "publisher", strings(d.publishers).join("; "));
   put(fields, "isbn", strings(d.isbn_13)[0] ?? strings(d.isbn_10)[0]);
   put(fields, "language", language);
@@ -461,6 +463,24 @@ export function parseLitresDetail(html: string, c: Candidate): Candidate {
     "description",
     plainDescription(book.description) || plainDescription(art.html_annotation),
   );
+  const aggregate = object(book.aggregateRating);
+  const numeric = (v: unknown): number | undefined =>
+    typeof v === "number"
+      ? v
+      : typeof v === "string" && /^\d+(?:\.\d+)?$/.test(v)
+        ? Number(v)
+        : undefined;
+  const score = catalogRating({
+    provider: "litres",
+    id: fresh.id,
+    scope: "edition",
+    url: fresh.url,
+    value: numeric(aggregate.ratingValue),
+    scale: numeric(aggregate.bestRating) ?? 5,
+    // Litres' Book JSON-LD calls its rating count reviewCount.
+    count: numeric(aggregate.ratingCount ?? aggregate.reviewCount),
+  });
+  put(fields, "catalog-rating", score);
   put(fields, "author", fresh.authors);
   put(fields, "language", fresh.language);
   put(fields, "published", date(book.datePublished));
@@ -525,6 +545,7 @@ export const METADATA_FIELDS = [
   "isbn",
   "language",
   "catalog-pages",
+  "catalog-rating",
 ] as const;
 export interface Change {
   key: string;
@@ -570,7 +591,8 @@ export function previewMetadata(
       ? { legacyPositionBefore: current["position-in-series"] }
       : {}),
     selected:
-      empty(current[key]) &&
+      (empty(current[key]) ||
+        (key === "catalog-rating" && !!catalogRating(current[key]))) &&
       object(object(current["metadata-field-sources"])[key]).provider !==
         "manual" &&
       !(key === "series" && !empty(current["position-in-series"])),
@@ -591,6 +613,18 @@ export function applyMetadata(
     throw new Error("Audio editions cannot be applied.");
   const selected = changes.filter((c) => c.selected);
   for (const c of selected) {
+    if (c.key === "catalog-rating") {
+      const score = catalogRating(c.after);
+      if (
+        !score ||
+        score.provider !== candidate.provider ||
+        score.id !==
+          (score.scope === "work"
+            ? (candidate.workId ?? candidate.id)
+            : candidate.id)
+      )
+        throw new Error("Catalog rating identity changed. Review it again.");
+    }
     if (
       ![...METADATA_FIELDS, "cover"].includes(
         c.key as (typeof METADATA_FIELDS)[number],
@@ -615,6 +649,8 @@ export function applyMetadata(
     current[c.key] = c.after;
     if (c.key === "series" && Array.isArray(c.after))
       delete current["position-in-series"];
+    const ratingSource =
+      c.key === "catalog-rating" ? catalogRating(c.after) : undefined;
     const workField =
       c.key === "description" || c.key === "genre" ? c.key : undefined;
     const workDescription =
@@ -625,13 +661,21 @@ export function applyMetadata(
       );
     provenance[c.key] = {
       provider: candidate.provider,
-      id: workDescription
-        ? candidate.fields[`metadata-${workField}-id`]
-        : candidate.id,
-      scope: workDescription ? "work" : candidate.scope,
-      url: workDescription
-        ? candidate.fields[`metadata-${workField}-url`]
-        : candidate.url,
+      id: ratingSource
+        ? ratingSource.id
+        : workDescription
+          ? candidate.fields[`metadata-${workField}-id`]
+          : candidate.id,
+      scope: ratingSource
+        ? ratingSource.scope
+        : workDescription
+          ? "work"
+          : candidate.scope,
+      url: ratingSource
+        ? ratingSource.url
+        : workDescription
+          ? candidate.fields[`metadata-${workField}-url`]
+          : candidate.url,
       ...(c.key === "series" &&
       Array.isArray(candidate.fields["metadata-series-identities"])
         ? { identities: candidate.fields["metadata-series-identities"] }
@@ -653,6 +697,18 @@ export function applyMetadata(
     if (candidate.coverUrls[0]) current["cover-url"] = candidate.coverUrls[0];
   }
   if (selected.some((c) => c.key !== "cover")) {
+    const oldRating = catalogRating(current["catalog-rating"]);
+    if (
+      oldRating &&
+      (oldRating.provider !== candidate.provider ||
+        oldRating.id !==
+          (oldRating.scope === "work"
+            ? (candidate.workId ?? candidate.id)
+            : candidate.id))
+    ) {
+      delete current["catalog-rating"];
+      delete provenance["catalog-rating"];
+    }
     current["metadata-provider"] = candidate.provider;
     current["metadata-url"] = candidate.url;
     current["metadata-scope"] =

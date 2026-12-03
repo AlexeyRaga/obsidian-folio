@@ -3,6 +3,7 @@ import {
   applyUserPatch,
   Book,
   positionLabel,
+  readingPositionLabel,
   Properties,
   queryBooks,
   readBook,
@@ -506,5 +507,76 @@ test("Ambiguous source shelves stay separate even when a filter hides one source
     "other.md",
   );
   assert.equal(groupBySeries([a, other]).length, 2);
+});
+test("Reader filters include unlinked library books and preserve last known presence", () => {
+  const rows = [
+    book(
+      {
+        title: "Present",
+        status: "Reading",
+        "remarkable-uuid": "one",
+        "remarkable-present": true,
+      },
+      "p.md",
+    ),
+    book(
+      {
+        title: "Removed",
+        "remarkable-uuid": "two",
+        "remarkable-present": false,
+      },
+      "r.md",
+    ),
+    book({ title: "Catalog only" }, "c.md"),
+    book(
+      {
+        title: "Last known present",
+        "remarkable-uuid": "three",
+        "remarkable-present": true,
+        "remarkable-presence-stale": true,
+      },
+      "s.md",
+    ),
+    book({ title: "Unverified link", "remarkable-uuid": "four" }, "u.md"),
+  ];
+  assert.equal(queryBooks(rows, q).length, 5);
+  assert.deepEqual(
+    queryBooks(rows, { ...q, reader: "present" }).map((b) => b.title),
+    ["Last known present", "Present"],
+  );
+  assert.deepEqual(
+    queryBooks(rows, { ...q, reader: "absent" }).map((b) => b.title),
+    ["Catalog only", "Removed"],
+  );
+  assert.equal(
+    queryBooks(rows, {
+      ...q,
+      reader: "present",
+      statuses: ["Reading"],
+      search: "Present",
+    }).length,
+    1,
+  );
+  assert.equal(
+    queryBooks(rows, { ...q, reader: "absent", statuses: ["Reading"] }).length,
+    0,
+  );
+});
+test("UI positions are visible only for Reading and Paused without discarding source snapshots", () => {
+  for (const status of [...STATUSES, "Unknown", undefined]) {
+    const b = book({
+      status,
+      "remarkable-page": 2,
+      "remarkable-page-count": 5,
+      "remarkable-progress": 25,
+    });
+    const before = JSON.stringify(b.properties);
+    assert.equal(
+      !!readingPositionLabel(b),
+      status === "Reading" || status === "Paused",
+    );
+    assert.ok(positionLabel(b));
+    assert.equal(JSON.stringify(b.properties), before);
+  }
 });
 console.log(`${cases} tests passed`);

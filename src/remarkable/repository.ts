@@ -3,7 +3,7 @@ import { Properties } from "../books";
 import { bookPath } from "../book-names";
 import { Catalog } from "./cloud";
 import { readingStatusPatch } from "./status";
-import { selectBooks, sourceProperties } from "./model";
+import { catalogPresence, selectBooks, sourceProperties } from "./model";
 export interface SyncSummary {
   created: number;
   updated: number;
@@ -146,6 +146,56 @@ export class SourceRepository {
             this.applied.set(book.item.id, created);
             report.created++;
           }
+        } catch {
+          report.failed++;
+        }
+      }
+      // Reconcile existing cards outside the selection too: filters are not absence.
+      const selectedIDs = new Set(books.map((book) => book.item.id));
+      const catalogIndex = new Map(
+        catalog.items.map((item) => [item.id, item]),
+      );
+      for (const [id, matches] of indexed) {
+        if (selectedIDs.has(id)) continue;
+        if (matches.length !== 1) {
+          report.conflicts++;
+          continue;
+        }
+        if (!this.active()) throw new Error("reMarkable refresh cancelled.");
+        const present = catalogPresence(
+          catalogIndex,
+          id,
+          catalog.complete && catalog.failed.length === 0,
+        );
+        const patch: Properties =
+          present === undefined
+            ? { "remarkable-presence-stale": true }
+            : {
+                "remarkable-present": present,
+                "remarkable-presence-stale": false,
+              };
+        const current = this.app.metadataCache.getFileCache(
+          matches[0],
+        )?.frontmatter;
+        if (
+          current &&
+          Object.entries(patch).every(([k, v]) => current[k] === v)
+        ) {
+          report.unchanged++;
+          continue;
+        }
+        try {
+          await this.app.fileManager.processFrontMatter(
+            matches[0],
+            (p: Properties) => {
+              if (!this.active())
+                throw new Error("reMarkable refresh cancelled.");
+              if (p.type !== "book" || p["remarkable-uuid"] !== id)
+                throw new Error("Source identity changed.");
+              Object.assign(p, patch);
+            },
+          );
+          report.updated++;
         } catch {
           report.failed++;
         }

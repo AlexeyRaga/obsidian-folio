@@ -1,0 +1,16 @@
+{
+  "_source": "Public responses inspected 2026-12-03: Litres 119466 Book JSON-LD and Open Library OL66554W/ratings.json. Only aggregate fields retained.",
+  "litres": {
+    "@type": "AggregateRating",
+    "ratingValue": "4.7",
+    "reviewCount": "2349"
+  },
+  "openlibrary": {
+    "summary": {
+      "average": 4.219907407407407,
+      "count": 432,
+      "sortable": 4.120323675011936
+    },
+    "counts": { "1": 18, "2": 19, "3": 47, "4": 114, "5": 234 }
+  }
+}

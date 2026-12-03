@@ -1,3 +1,4 @@
+import { seriesIdentity } from "../series";
 import { Book, seriesMemberships, text, volumeNumber } from "../books";
 import {
   Candidate,
@@ -58,7 +59,10 @@ export function parseSeriesPage(
   const rows = facets.data;
   const items = rows
     .flatMap((raw) => {
-      const c = litresCandidate(object(raw));
+      const record = object(raw);
+      const memberships = Array.isArray(record.series) ? record.series : [];
+      const belongs = memberships.some((s) => text(object(s).id) === id);
+      const c = belongs ? litresCandidate(record) : undefined;
       return c ? [c] : [];
     })
     .map((c) => {
@@ -70,6 +74,9 @@ export function parseSeriesPage(
       return {
         ...c,
         fields: {
+          "metadata-series-identities": [
+            { name: String(meta.name), provider: "litres", id },
+          ],
           series: [
             {
               name: String(meta.name),
@@ -112,12 +119,41 @@ export function libraryMatches(
   );
 }
 
-/** Discovery shows only catalog identities absent from the full local library. */
+export interface SeriesTarget {
+  name: string;
+  provider: "litres" | "openlibrary";
+  id?: string;
+}
+const normalizeSeries = (value: string) =>
+  value.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
+export function bookInSeries(book: Book, target: SeriesTarget): boolean {
+  return seriesMemberships(book.properties).some((entry) => {
+    const identity = seriesIdentity(book, entry.name);
+    if (target.provider === "litres" && target.id && identity)
+      return identity === `litres:${target.id}`;
+    return normalizeSeries(entry.name) === normalizeSeries(target.name);
+  });
+}
+export function unlinkedSeriesBooks(
+  candidate: Candidate,
+  books: readonly Book[],
+  target: SeriesTarget,
+): Book[] {
+  return libraryMatches(candidate, books).filter(
+    (book) => !bookInSeries(book, target),
+  );
+}
+/** Already-owned books remain discoverable when they still need this membership. */
 export function undiscoveredSeriesBooks(
   candidates: readonly Candidate[],
   books: readonly Book[],
+  target?: SeriesTarget,
 ): Candidate[] {
-  return candidates.filter(
-    (candidate) => libraryMatches(candidate, books).length === 0,
-  );
+  return candidates.filter((candidate) => {
+    const matches = libraryMatches(candidate, books);
+    return (
+      !matches.length ||
+      (!!target && matches.some((book) => !bookInSeries(book, target)))
+    );
+  });
 }

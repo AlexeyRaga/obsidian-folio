@@ -1,3 +1,8 @@
+import {
+  bookCatalogRating,
+  catalogRating,
+  catalogRatingLabel,
+} from "../src/books";
 import * as assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
@@ -421,7 +426,129 @@ test("A representative work search thumbnail never becomes an edition cover", ()
   const metadata = parseOpenWork({ key: "/works/OL1W" }, c);
   assert.deepEqual(metadata.coverUrls, []);
 });
+test("Provider scores preserve scale/count/identity and never replace personal stars", () => {
+  const ratings = object(fixture("catalog-ratings"));
+  const rated = parseLitresDetail(
+    html +
+      `<script type="application/ld+json">${JSON.stringify({ "@type": "Book", url: ru.url, aggregateRating: ratings.litres })}</script>`,
+    ru,
+  );
+  const score = catalogRating(rated.fields["catalog-rating"])!;
+  assert.equal(score.value, 4.7);
+  assert.equal(score.count, 2349);
+  const p: Record<string, unknown> = { rating: 3.5, custom: "keep" };
+  applyMetadata(p, previewMetadata(p, rated), rated, undefined);
+  assert.equal(p.rating, 3.5);
+  assert.equal(p.custom, "keep");
+  assert.equal(bookCatalogRating(p)?.id, ru.id);
+  assert.match(catalogRatingLabel(score)!, /Litres 4.7 \/ 5/);
+  assert.equal(
+    object(object(p["metadata-field-sources"])["catalog-rating"]).id,
+    ru.id,
+  );
+  const different = {
+    ...rated,
+    id: "999",
+    fields: { title: "Different edition" },
+  };
+  applyMetadata(
+    p,
+    [
+      {
+        key: "title",
+        before: p.title,
+        after: "Different edition",
+        selected: true,
+      },
+    ],
+    different,
+    p["metadata-field-sources"],
+  );
+  assert.equal(p["catalog-rating"], undefined);
+  assert.equal(p.rating, 3.5);
+  assert.equal(
+    bookCatalogRating({ "catalog-rating": score, "litres-edition-id": "999" }),
+    undefined,
+  );
+  for (const change of [
+    { value: NaN },
+    { value: 6 },
+    { scale: 10 },
+    { count: 0 },
+    { count: -1 },
+    { url: "https://evil.test/" },
+  ])
+    assert.equal(catalogRating({ ...score, ...change }), undefined);
+  const missingCount = { ...score };
+  delete missingCount.count;
+  assert.ok(catalogRating(missingCount));
+  assert.equal(parseLitresDetail(html, ru).fields["catalog-rating"], undefined);
+  assert.throws(
+    () =>
+      applyMetadata(
+        {},
+        [
+          {
+            key: "catalog-rating",
+            before: undefined,
+            after: score,
+            selected: true,
+          },
+        ],
+        different,
+        undefined,
+      ),
+    /identity/,
+  );
+});
 async function asyncTests() {
+  const ratings = object(fixture("catalog-ratings"));
+  const requestedRatings: string[] = [];
+  const ratingClient = new CatalogClient(async (url) => {
+    requestedRatings.push(url);
+    const raw = url.endsWith("/ratings.json")
+      ? ratings.openlibrary
+      : { key: `/works/${work.id}` };
+    return {
+      status: 200,
+      text: JSON.stringify(raw),
+      arrayBuffer: new ArrayBuffer(0),
+      headers: {},
+    };
+  });
+  const ratedWork = await ratingClient.details(work);
+  const ratedEdition = parseOpenEdition(
+    fixture("openlibrary-edition"),
+    ratedWork,
+  );
+  const ratingProps: Record<string, unknown> = {};
+  applyMetadata(
+    ratingProps,
+    previewMetadata(ratingProps, ratedEdition),
+    ratedEdition,
+    undefined,
+  );
+  assert.equal(bookCatalogRating(ratingProps)?.scope, "work");
+  assert.equal(bookCatalogRating(ratingProps)?.count, 432);
+  assert.equal(
+    object(object(ratingProps["metadata-field-sources"])["catalog-rating"]).id,
+    work.id,
+  );
+  assert.ok(requestedRatings.some((url) => url.endsWith("/ratings.json")));
+  const noRatingClient = new CatalogClient(async (url) => ({
+    status: url.endsWith("/ratings.json") ? 503 : 200,
+    text: JSON.stringify({ key: `/works/${work.id}` }),
+    arrayBuffer: new ArrayBuffer(0),
+    headers: {},
+  }));
+  assert.equal(
+    (await noRatingClient.details(work)).fields["catalog-rating"],
+    undefined,
+  );
+  count++;
+  console.log(
+    "PASS Open Library work ratings survive edition selection with work provenance; optional failures preserve metadata",
+  );
   const searchCalls: string[] = [];
   const articleClient = new CatalogClient(async (url) => {
     searchCalls.push(url);
@@ -510,7 +637,7 @@ async function asyncTests() {
     fields: {},
   });
   assert.deepEqual(exactGenreEdition.fields.genre, ["Fantasy"]);
-  assert.equal(genreCalls.length, 3);
+  assert.equal(genreCalls.length, 4);
   assert.ok(genreCalls.every(permittedCatalogURL));
   const genreProperties: Record<string, unknown> = {};
   applyMetadata(

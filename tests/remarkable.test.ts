@@ -1,3 +1,4 @@
+import { readerPresence } from "../src/books";
 import * as assert from "node:assert/strict";
 import type { App } from "obsidian";
 import {
@@ -621,6 +622,67 @@ async function main() {
       [],
     );
     assert.equal(f.props.status, undefined);
+  });
+  await test("Presence reconciles full catalog independently of filters and keeps UUID/body/stars", async () => {
+    const repo = new SourceRepository(app, () => "Books/Library");
+    await repo.apply(catalog, id(1), []);
+    const f = [...files.values()][0];
+    const sourceID = f.props["remarkable-uuid"];
+    const body = f.body;
+    f.props.rating = 4.5;
+    const moved = structuredClone(catalog);
+    moved.items.push(folder(8));
+    moved.items.find((item) => item.id === sourceID)!.metadata.parent = id(8);
+    await repo.apply(moved, id(1), ["unmatched-tag"]);
+    assert.equal(readerPresence(f.props), "present");
+    const absent = { ...catalog, items: [folder(1)] };
+    await repo.apply(absent, id(1), []);
+    assert.equal(readerPresence(f.props), "absent");
+    assert.equal(f.props["remarkable-uuid"], sourceID);
+    assert.equal(f.props.rating, 4.5);
+    assert.equal(f.body, body);
+    const writesBefore = writes;
+    await repo.apply(absent, id(1), []);
+    assert.equal(writes, writesBefore);
+    await repo.apply(
+      { ...absent, complete: false, failed: [String(sourceID)] },
+      id(1),
+      [],
+    );
+    assert.equal(readerPresence(f.props), "absent");
+    assert.equal(f.props["remarkable-present"], false);
+    await repo.apply(catalog, id(1), []);
+    assert.equal(readerPresence(f.props), "present");
+    assert.equal(readerPresence(f.props), "present");
+    assert.equal(readerPresence(f.props), "present");
+    assert.equal(
+      readerPresence({
+        "remarkable-uuid": sourceID,
+        "remarkable-present": true,
+      }),
+      "present",
+    );
+    assert.equal(readerPresence({}), "absent");
+    // A reupload is a distinct card. The old source stays absent.
+    const reuploaded = { ...catalog, items: [folder(1), book(9)] };
+    await repo.apply(reuploaded, id(1), []);
+    assert.equal(readerPresence(f.props), "absent");
+    assert.ok(
+      [...files.values()].some(
+        (file) => file.props["remarkable-uuid"] === id(9),
+      ),
+    );
+    const trashed = structuredClone(reuploaded);
+    trashed.items[1].metadata.parent = "trash";
+    await repo.apply(trashed, id(1), []);
+    assert.equal(
+      readerPresence(
+        [...files.values()].find(
+          (file) => file.props["remarkable-uuid"] === id(9),
+        )!.props,
+      ),
+      "absent",
+    );
   });
   console.log(`${passed} reMarkable tests passed`);
 }

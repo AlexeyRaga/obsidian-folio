@@ -1,3 +1,4 @@
+import { catalogRating } from "../books";
 import { requestUrl } from "obsidian";
 import {
   Candidate,
@@ -23,7 +24,7 @@ export function permittedCatalogURL(raw: string): boolean {
   if (u.protocol !== "https:" || u.username || u.password || u.port)
     return false;
   if (u.hostname === "openlibrary.org")
-    return /^\/(search\.json|(?:works\/OL\d+W(?:\/editions)?|books\/OL\d+M|authors\/OL\d+A|tags\/OL\d+T)\.json)$/.test(
+    return /^\/(search\.json|(?:works\/OL\d+W(?:\/(?:editions|ratings))?|books\/OL\d+M|authors\/OL\d+A|tags\/OL\d+T)\.json)$/.test(
       u.pathname,
     );
   if (u.hostname === "www.litres.ru")
@@ -272,6 +273,32 @@ export class CatalogClient {
     }
     return labels.length ? [...new Set(labels)] : genres(work.subjects);
   }
+  private async rating(
+    workID: string,
+  ): Promise<import("../books").CatalogRating | undefined> {
+    if (!/^OL\d+W$/.test(workID)) return;
+    try {
+      const raw = object(
+        JSON.parse(
+          await this.get(
+            `https://openlibrary.org/works/${workID}/ratings.json`,
+          ),
+        ),
+      );
+      const summary = object(raw.summary);
+      return catalogRating({
+        provider: "openlibrary",
+        id: workID,
+        scope: "work",
+        url: `https://openlibrary.org/works/${workID}`,
+        value: summary.average,
+        scale: 5,
+        count: summary.count,
+      });
+    } catch {
+      return;
+    } // Optional scores must not discard bibliographic metadata.
+  }
   async details(c: Candidate): Promise<Candidate> {
     if (c.provider === "litres")
       return parseLitresDetail(await this.get(c.url), c);
@@ -282,6 +309,8 @@ export class CatalogClient {
         ),
       );
       const parsed = parseOpenWork(raw, c);
+      const score = await this.rating(c.id);
+      if (score) parsed.fields["catalog-rating"] = score;
       const labels = await this.workGenres(raw);
       if (labels.length) parsed.fields.genre = labels;
       return parsed;
@@ -342,7 +371,13 @@ export class CatalogClient {
       }
       context = { ...context, authors };
     }
-    return parseOpenEdition(raw, context);
+    const parsed = parseOpenEdition(raw, context);
+    // Fetch only after validating the edition's explicit work association.
+    if (context.workId && work) {
+      const score = await this.rating(context.workId);
+      if (score) parsed.fields["catalog-rating"] = score;
+    }
+    return parsed;
   }
   async cover(url: string): Promise<{ data: ArrayBuffer; ext: string }> {
     if (!permittedCoverURL(url))

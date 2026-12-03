@@ -1,10 +1,12 @@
 import { App, Modal, EventRef } from "obsidian";
 import { Book, seriesLabel, seriesMemberships } from "../books";
-import { Candidate } from "../metadata/catalog";
+import { Candidate, object } from "../metadata/catalog";
 import { CatalogClient } from "../metadata/client";
 import {
   libraryMatches,
   undiscoveredSeriesBooks,
+  unlinkedSeriesBooks,
+  SeriesTarget,
 } from "../metadata/series-catalog";
 
 export class SeriesBrowser extends Modal {
@@ -15,6 +17,8 @@ export class SeriesBrowser extends Modal {
   private provider: "litres" | "openlibrary";
   private results!: HTMLElement;
   private query: string;
+  private target?: SeriesTarget;
+  private linking = false;
   constructor(
     app: App,
     private name: string,
@@ -23,6 +27,11 @@ export class SeriesBrowser extends Modal {
     private books: () => Book[],
     private add: (candidate: Candidate, closed: () => void) => void,
     private closed: () => void,
+    private attach: (
+      book: Book,
+      candidate: Candidate,
+      target: SeriesTarget,
+    ) => Promise<void>,
   ) {
     super(app);
     this.query = name;
@@ -39,7 +48,7 @@ export class SeriesBrowser extends Modal {
     this.modalEl.addClass("folio-modal", "folio-series-browser");
     this.contentEl.createEl("h2", { text: this.name });
     this.contentEl.createEl("p", {
-      text: "Discover more books in this series. Books already in your library are hidden. Catalog coverage may be incomplete.",
+      text: "Discover more books in this series. Books already on this series shelf are hidden. Existing books can be added to the series. Catalog coverage may be incomplete.",
     });
     const form = this.contentEl.createEl("form", {
       cls: "folio-catalog-search",
@@ -71,6 +80,10 @@ export class SeriesBrowser extends Modal {
       void this.load();
     };
     provider.onchange = () => {
+      if (this.linking) {
+        provider.value = this.provider;
+        return;
+      }
       this.revision++;
       this.refreshRows.clear();
       this.results.empty();
@@ -101,7 +114,9 @@ export class SeriesBrowser extends Modal {
     return button;
   }
   private async load(id?: string, page = 1): Promise<void> {
+    if (this.linking) return;
     const rev = ++this.revision;
+    this.target = undefined;
     this.refreshRows.clear();
     this.results.empty();
     this.results.createEl("p", { text: "Loading…" });
@@ -128,6 +143,14 @@ export class SeriesBrowser extends Modal {
           ? await this.client.seriesBooks(id!)
           : await this.client.openSeries(this.query, page);
       if (!this.alive || rev !== this.revision) return;
+      this.target =
+        "series" in data
+          ? {
+              provider: "litres",
+              id: id!,
+              name: String(object(data.series).name),
+            }
+          : { provider: "openlibrary", name: this.query };
       this.results.empty();
       if (
         "series" in data &&
@@ -135,12 +158,16 @@ export class SeriesBrowser extends Modal {
         typeof data.series === "object" &&
         "name" in data.series
       )
-        this.results.createEl("h3", { text: String(data.series.name) });
+        this.results.createEl("h3", { text: String(object(data.series).name) });
       else
         this.results.createEl("p", {
           text: "Search matches — review the work and edition before adding. Catalog search can include related works.",
         });
-      for (const candidate of undiscoveredSeriesBooks(data.items, this.books()))
+      for (const candidate of undiscoveredSeriesBooks(
+        data.items,
+        this.books(),
+        this.target,
+      ))
         this.row(candidate, rev, data.more);
       this.updateEmpty(data.more);
       if (data.more) {
@@ -199,11 +226,56 @@ export class SeriesBrowser extends Modal {
     for (const s of seriesMemberships(candidate.fields))
       row.createEl("p", { text: seriesLabel(s) });
     const actions = row.createDiv();
+    const attachedPaths = new Set<string>();
     const refresh = () => {
-      if (!this.alive || rev !== this.revision) return;
+      if (!this.alive || rev !== this.revision || this.linking) return;
       actions.empty();
       const matches = libraryMatches(candidate, this.books());
-      if (matches.length) {
+      const unlinked = this.target
+        ? unlinkedSeriesBooks(candidate, matches, this.target).filter(
+            (book) => !attachedPaths.has(book.path),
+          )
+        : [];
+      if (unlinked.length) {
+        actions.createEl("span", { text: "In library · Not in this series" });
+        for (const book of unlinked) {
+          const attach = this.button(
+            actions,
+            unlinked.length === 1
+              ? "Add to series"
+              : `Add to series — ${book.path}`,
+            () => {
+              if (this.linking || !this.target) return;
+              const target = this.target;
+              this.linking = true;
+              attach.disabled = true;
+              row.querySelector(".folio-series-link-error")?.remove();
+              void this.attach(book, candidate, target)
+                .then(() => {
+                  attachedPaths.add(book.path);
+                  if (this.alive && rev === this.revision) {
+                    attach.setText("Added to series");
+                    attach.disabled = true;
+                  }
+                })
+                .catch(() => {
+                  if (this.alive && rev === this.revision) {
+                    row.createEl("p", {
+                      cls: "folio-series-link-error",
+                      text: "Could not add to series. The book may have changed. Search again and retry.",
+                      attr: { role: "alert" },
+                    });
+                    attach.disabled = false;
+                  }
+                })
+                .finally(() => {
+                  this.linking = false;
+                  for (const update of this.refreshRows) update();
+                });
+            },
+          );
+        }
+      } else if (matches.length) {
         this.refreshRows.delete(refresh);
         row.remove();
         this.updateEmpty(more);

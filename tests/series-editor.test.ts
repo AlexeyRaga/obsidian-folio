@@ -121,6 +121,104 @@ async function main() {
     assert.equal(f.p.publisher, "Manual publisher");
     assert.equal(f.p["metadata-field-sources"].series.identities, undefined);
   });
+  const catalog = {
+    provider: "litres" as const,
+    id: "456",
+    url: "https://www.litres.ru/book/writer/book-456/",
+    title: "Fixture",
+    authors: [],
+    scope: "edition" as const,
+    coverUrls: [],
+    fields: {
+      series: [{ name: "New cycle", position: 0.5 }],
+      "metadata-series-identities": [
+        { name: "New cycle", provider: "litres", id: "999" },
+      ],
+    },
+  };
+  const target = { name: "New cycle", provider: "litres" as const, id: "999" };
+  await test("Catalog series attachment appends membership and provenance without overwriting manual data", async () => {
+    const f = fixture();
+    f.p["litres-edition-id"] = "456";
+    const edit = new SeriesEdit(
+      (f.edit as any).app,
+      readBook(f.file.path, f.p)!,
+    );
+    f.p.publisher = "Concurrent manual edit";
+    await edit.addFromCatalog(catalog, target);
+    assert.deepEqual(f.p.series, [
+      { name: "Cycle", position: 2 },
+      { name: "New cycle", position: 0.5 },
+    ]);
+    assert.equal(
+      seriesIdentity(readBook(f.file.path, f.p)!, "New cycle"),
+      "litres:999",
+    );
+    assert.equal(
+      seriesIdentity(readBook(f.file.path, f.p)!, "Cycle"),
+      "litres:123",
+    );
+    assert.equal(f.p.publisher, "Concurrent manual edit");
+    assert.equal(f.p.status, "Paused");
+    assert.equal(f.p.cover, "[[cover.png]]");
+    const again = new SeriesEdit(
+      (f.edit as any).app,
+      readBook(f.file.path, f.p)!,
+    );
+    const before = JSON.stringify(f.p);
+    await again.addFromCatalog(catalog, target);
+    assert.equal(JSON.stringify(f.p), before);
+  });
+  await test("Catalog series attachment rejects wrong books, unconfirmed membership and concurrent series changes", async () => {
+    const f = fixture();
+    f.p["litres-edition-id"] = "456";
+    const edit = new SeriesEdit(
+      (f.edit as any).app,
+      readBook(f.file.path, f.p)!,
+    );
+    const before = JSON.stringify(f.p);
+    await assert.rejects(
+      edit.addFromCatalog({ ...catalog, id: "other" }, target),
+    );
+    await assert.rejects(
+      edit.addFromCatalog({ ...catalog, fields: {} }, target),
+    );
+    assert.equal(JSON.stringify(f.p), before);
+    f.p.series = "Changed";
+    await assert.rejects(edit.addFromCatalog(catalog, target));
+    assert.equal(f.p.series, "Changed");
+  });
+  await test("Open Library work discovery attaches an existing edition without inventing catalog series IDs or positions", async () => {
+    const f = fixture();
+    f.p["openlibrary-work-id"] = "OL123W";
+    f.p["openlibrary-edition-id"] = "OL456M";
+    const edit = new SeriesEdit(
+      (f.edit as any).app,
+      readBook(f.file.path, f.p)!,
+    );
+    await edit.addFromCatalog(
+      {
+        provider: "openlibrary",
+        id: "OL123W",
+        workId: "OL123W",
+        url: "https://openlibrary.org/works/OL123W",
+        title: "Fixture",
+        authors: [],
+        scope: "work",
+        coverUrls: [],
+        fields: {},
+      },
+      { provider: "openlibrary", name: "Selected OL cycle" },
+    );
+    assert.deepEqual(f.p.series, [
+      { name: "Cycle", position: 2 },
+      { name: "Selected OL cycle" },
+    ]);
+    assert.equal(f.p["openlibrary-edition-id"], "OL456M");
+    assert.equal(f.p["openlibrary-work-id"], "OL123W");
+    assert.equal(f.p["metadata-field-sources"].series.identities.length, 1);
+    assert.equal(f.p.status, "Paused");
+  });
   console.log(`${passed} series editor tests passed`);
 }
 void main().catch((e) => {

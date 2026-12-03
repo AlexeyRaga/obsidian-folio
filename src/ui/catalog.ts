@@ -1,5 +1,11 @@
 import { App, Modal, Notice, TFile, setIcon } from "obsidian";
-import { Book, Properties, seriesLabel, seriesMemberships } from "../books";
+import {
+  Book,
+  Properties,
+  catalogRatingLabel,
+  seriesLabel,
+  seriesMemberships,
+} from "../books";
 import {
   Candidate,
   Change,
@@ -24,6 +30,7 @@ const labels: Record<string, string> = {
   publisher: "Publisher",
   isbn: "ISBN",
   language: "Language",
+  "catalog-rating": "Catalog rating",
   "catalog-pages": "Catalog page count",
 };
 const display = (v: unknown): string =>
@@ -37,7 +44,7 @@ const display = (v: unknown): string =>
               : String(item),
           )
           .join("; ")
-      : String(v);
+      : (catalogRatingLabel(v) ?? String(v));
 export class CatalogModal extends Modal {
   private provider: Provider;
   private query: string;

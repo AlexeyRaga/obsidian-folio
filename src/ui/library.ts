@@ -11,7 +11,11 @@ import {
 } from "obsidian";
 import {
   Book,
-  positionLabel,
+  bookCatalogRating,
+  catalogRatingLabel,
+  readerPresence,
+  READER_PRESENCE_LABELS,
+  readingPositionLabel,
   queryBooks,
   Query,
   STATUSES,
@@ -40,6 +44,7 @@ export interface LibraryHost {
     libraryGroupSeries?: boolean;
   };
   books(): Book[];
+  readerConnected?(): boolean;
   update(path: string, patch: UserPatch): Promise<void>;
   openNote(path: string, source: string, newTab?: boolean): Promise<void>;
   editSeries(book: Book): void;
@@ -146,7 +151,7 @@ export class FolioView extends ItemView {
     this.register(() => resize.disconnect());
     this.render();
   }
-  private refresh(): void {
+  refresh(): void {
     if (this.selected) {
       const top = this.scroller?.scrollTop || 0;
       const active = this.contentEl.contains(document.activeElement)
@@ -456,6 +461,7 @@ export class FolioView extends ItemView {
       ...this.query.genres,
       ...this.query.lists,
       this.query.liked ? "Liked" : "",
+      this.query.reader ? READER_PRESENCE_LABELS[this.query.reader] : "",
     ].filter(Boolean);
     const filters = this.iconButton(
       bar,
@@ -600,6 +606,20 @@ export class FolioView extends ItemView {
     this.iconButton(bar, "Update library", "refresh-cw", () =>
       this.plugin.batchCovers(),
     ).className = "folio-chip folio-update-library";
+    if (this.query.reader) {
+      const label = READER_PRESENCE_LABELS[this.query.reader];
+      const chip = bar.createEl("button", {
+        cls: "folio-chip is-active",
+        text: `${label} ×`,
+        attr: { type: "button", "aria-label": `Remove filter: ${label}` },
+      });
+      chip.onclick = () => {
+        this.query.reader = undefined;
+        this.paintResults();
+        this.paintSide();
+        this.paintChrome();
+      };
+    }
     for (const key of ["statuses", "genres", "lists"] as const)
       for (const value of this.query[key]) {
         const chip = bar.createEl("button", {
@@ -743,18 +763,46 @@ export class FolioView extends ItemView {
             : "folio-cell-poster",
       });
       this.plugin.cover(poster, b);
-      if (b.liked) poster.createDiv({ cls: "folio-cell-heart", text: "♥" });
-      else if (b.status === "To read")
+      const presence = readerPresence(b.properties);
+      const presenceLabel = READER_PRESENCE_LABELS[presence];
+      if (presence === "present") {
+        const badge = poster.createDiv({
+          cls: "folio-reader-presence",
+          attr: {
+            role: "img",
+            "aria-label": presenceLabel,
+          },
+        });
+        setIcon(badge, "tablet");
+      }
+      const catalogScore = catalogRatingLabel(bookCatalogRating(b.properties));
+      if (b.liked)
+        poster.createDiv({
+          cls: "folio-cell-heart",
+          text: "♥",
+          attr: { role: "img", "aria-label": "Liked" },
+        });
+      const statusIcon =
+        b.status === "Reading"
+          ? "play"
+          : b.status === "Paused"
+            ? "pause"
+            : b.status === "Finished"
+              ? "check"
+              : b.status === "Abandoned"
+                ? "x"
+                : undefined;
+      if (statusIcon)
         setIcon(
           poster.createDiv({
-            cls: "folio-cell-flag",
-            attr: { "aria-label": "To read" },
+            cls: "folio-cell-status-icon",
+            attr: { role: "img", "aria-label": b.status! },
           }),
-          "bookmark",
+          statusIcon,
         );
       if (b.rating != null)
         poster.createDiv({ cls: "folio-cell-score", text: `${b.rating} ★` });
-      const snapshot = positionLabel(b);
+      const snapshot = readingPositionLabel(b);
       const percent = b.properties["remarkable-progress"];
       if (
         snapshot &&
@@ -785,6 +833,8 @@ export class FolioView extends ItemView {
       });
       caption.createDiv({ cls: "folio-cell-title", text: b.title });
       caption.createDiv({ cls: "folio-cell-year", text: b.author.join(", ") });
+      if (catalogScore)
+        caption.createDiv({ cls: "folio-catalog-rating", text: catalogScore });
       if (this.groupSeries && seriesMemberships(b.properties).length) {
         const volume = positions
           ? positions.get(b.path)
@@ -795,12 +845,6 @@ export class FolioView extends ItemView {
             text: `Book ${volume}`,
           });
       }
-      caption.createDiv({
-        cls: "folio-cell-status",
-        text:
-          b.status ??
-          (b.rawStatus ? `Unknown status: ${b.rawStatus}` : "Status not set"),
-      });
       if (snapshot)
         caption.createDiv({
           cls: "folio-cell-position",
@@ -1007,6 +1051,25 @@ export class FolioView extends ItemView {
     if (b.rating != null)
       facts.createSpan({ text: `Your rating ${b.rating} / 5 ★` });
     if (b.liked) facts.createSpan({ text: "♥ Liked" });
+    const catalogScore = bookCatalogRating(b.properties);
+    if (catalogScore)
+      facts.createEl("a", {
+        cls: "folio-catalog-rating",
+        text: catalogRatingLabel(catalogScore),
+        href: catalogScore.url,
+        attr: { target: "_blank", rel: "noopener noreferrer" },
+      });
+    if (this.plugin.readerConnected?.()) {
+      const presence = readerPresence(b.properties);
+      facts.createSpan({
+        cls: `folio-reader-state is-${presence}`,
+        text: READER_PRESENCE_LABELS[presence],
+        attr: {
+          title:
+            "Based on the reader cloud catalog; offline device availability is not verified.",
+        },
+      });
+    }
     const overview =
       text(b.properties.description) || text(b.properties.overview);
     if (overview) {
@@ -1126,7 +1189,7 @@ export class FolioView extends ItemView {
         row.createSpan({ cls: "folio-meta-key", text: label! });
         row.createSpan({ cls: "folio-meta-value", text: value });
       }
-    const position = positionLabel(b);
+    const position = readingPositionLabel(b);
     if (position) {
       const box = main.createDiv({ cls: "folio-panel folio-reading-position" });
       box.createDiv({ cls: "folio-panel-title", text: "Device position" });

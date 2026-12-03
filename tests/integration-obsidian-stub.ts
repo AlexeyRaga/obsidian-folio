@@ -1,6 +1,9 @@
 export * from "./annotation-obsidian-stub";
 export class Notice {
-  constructor(_message: string, _duration?: number) {}
+  static messages: string[] = [];
+  constructor(message: string, _duration?: number) {
+    Notice.messages.push(message);
+  }
 }
 export class Setting {}
 export class ButtonComponent {}

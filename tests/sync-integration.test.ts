@@ -1,3 +1,4 @@
+import { Notice } from "./integration-obsidian-stub";
 import * as assert from "node:assert/strict";
 import {
   App,
@@ -259,6 +260,29 @@ async function main() {
       assert.equal(await f.integration.refresh(), true);
       assert.equal(f.settings.retryPending, false);
       assert.equal(f.notes.size, 2);
+    } finally {
+      f.integration.dispose();
+    }
+  });
+  await test("Successful background sync is silent; manual refresh and background failures notify", async () => {
+    const f = fixture();
+    try {
+      Notice.messages.length = 0;
+      assert.equal(await f.integration.refresh(true), true);
+      assert.equal(Notice.messages.length, 0);
+      assert.equal(await f.integration.refresh(true), true);
+      assert.equal(Notice.messages.length, 0);
+      await f.integration.refresh();
+      assert.equal(Notice.messages.length, 1);
+      Notice.messages.length = 0;
+      f.faults.root = true;
+      await f.integration.refresh(true);
+      assert.equal(Notice.messages.length, 1);
+      Notice.messages.length = 0;
+      f.faults.root = false;
+      f.faults.catalog = true;
+      await f.integration.refresh(true);
+      assert.equal(Notice.messages.length, 1);
     } finally {
       f.integration.dispose();
     }

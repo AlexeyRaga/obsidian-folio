@@ -5,8 +5,10 @@ import {
   SeriesMembership,
   seriesMemberships,
   volumeNumber,
+  readBook,
 } from "../books";
-import { object, same } from "./catalog";
+import { Candidate, object, same } from "./catalog";
+import { SeriesTarget, libraryMatches, bookInSeries } from "./series-catalog";
 import { assertBookIdentity } from "./identity";
 
 export function validateSeries(
@@ -46,7 +48,44 @@ export class SeriesEdit {
     this.file = file;
     this.snapshot = structuredClone(book.properties);
   }
+  async addFromCatalog(
+    candidate: Candidate,
+    target: SeriesTarget,
+  ): Promise<void> {
+    const book = readBook(this.file.path, this.snapshot)!;
+    if (!libraryMatches(candidate, [book]).length)
+      throw Error("Catalog identity does not match this book.");
+    if (bookInSeries(book, target)) return;
+    const membership = seriesMemberships(candidate.fields).find(
+      (s) => s.name === target.name,
+    );
+    const proof = Array.isArray(candidate.fields["metadata-series-identities"])
+      ? candidate.fields["metadata-series-identities"]
+          .map(object)
+          .find(
+            (s) =>
+              s.provider === target.provider &&
+              s.id === target.id &&
+              s.name === target.name,
+          )
+      : undefined;
+    if (target.provider === "litres" && (!target.id || !proof || !membership))
+      throw Error("Catalog series membership is not confirmed.");
+    await this.saveWithIdentity(
+      [
+        ...seriesMemberships(this.snapshot),
+        membership ?? { name: target.name },
+      ],
+      proof,
+    );
+  }
   async save(entries: readonly SeriesMembership[]): Promise<void> {
+    await this.saveWithIdentity(entries);
+  }
+  private async saveWithIdentity(
+    entries: readonly SeriesMembership[],
+    addedIdentity?: Properties,
+  ): Promise<void> {
     const next = validateSeries(entries);
     if (this.app.vault.getAbstractFileByPath(this.file.path) !== this.file)
       throw new Error("Book note changed. Reopen the editor.");
@@ -81,6 +120,7 @@ export class SeriesEdit {
             );
           })
         : [];
+      if (addedIdentity) identities.push(addedIdentity);
       current.series = next;
       delete current["position-in-series"];
       sources.series = {

@@ -152,6 +152,7 @@ export function sourceProperties(book: SourceBook): Properties {
     "remarkable-format": book.item.content.fileType,
     "remarkable-source-hash": book.item.hash,
     "remarkable-present": true,
+    "remarkable-presence-stale": false,
   };
   if (book.position) {
     Object.assign(values, {
@@ -164,4 +165,31 @@ export function sourceProperties(book: SourceBook): Properties {
       values["remarkable-last-opened"] = book.position.lastOpened;
   }
   return values;
+}
+
+/** Full-catalog presence, deliberately independent of import folder/tag selection. */
+export function catalogPresence(
+  byID: ReadonlyMap<string, SourceItem>,
+  id: string,
+  complete: boolean,
+): boolean | undefined {
+  let item = byID.get(id);
+  if (!item) return complete ? false : undefined;
+  if (
+    item.metadata.type !== "DocumentType" ||
+    !["epub", "pdf"].includes(String(item.content.fileType))
+  )
+    return undefined;
+  const seen = new Set<string>();
+  while (item) {
+    if (item.metadata.deleted === true || item.metadata.parent === "trash")
+      return false;
+    if (seen.has(item.id)) return undefined;
+    seen.add(item.id);
+    if (item.metadata.parent === "") return true;
+    if (typeof item.metadata.parent !== "string") return undefined;
+    item = byID.get(item.metadata.parent);
+    if (!item || item.metadata.type !== "CollectionType") return undefined;
+  }
+  return undefined;
 }

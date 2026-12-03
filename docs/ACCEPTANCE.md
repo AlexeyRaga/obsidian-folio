@@ -14,10 +14,13 @@
 - Candidate selection distinguishes neighboring volumes, original work vs edition, and audio vs print. At least one Russian series and one English book are verified against real source payloads.
 - Metadata update preview preserves manual values and allows deliberate field replacement. Missing source data stays missing. Genre lists exclude titles/characters/archive flags.
 - Covers remain available offline and manual covers survive source sync. Catalog page count never changes the denominator of device progress.
-- More in series respects the selected membership/provider ID, excludes Litres audio editions, preserves explicit order and unknown numbers, and labels incomplete results honestly. Manual selection, provider switching, retry, stale responses, owned-book exclusion, all-owned empty state and Add book review require native isolated-vault acceptance. Catalog identities exclude existing books without title matching or silently merging device copies.
+- More in series respects the selected membership/provider ID, excludes Litres audio editions, preserves explicit order and unknown numbers, and labels incomplete results honestly. Manual selection, provider switching, retry, stale responses, owned-book exclusion, all-owned empty state and Add book review require native isolated-vault acceptance. Catalog identities hide existing series members without title matching or silently merging device copies. Owned books missing the selected membership offer Add to series, preserve all existing series/provenance/manual values, and update only the chosen local copy. Verify Litres and Open Library, concurrent edits and delayed cache publication.
+
+- Provider rating retains the supplied scale, optional count, provider and exact catalog identity; personal rating is unchanged. Missing/malformed ratings are omitted, and changing catalog identity cannot leave a previous book’s score attached. Verify actual payload fixtures and gallery/detail presentation.
 
 ## reMarkable
 
+- Cover presence overlay and detail state agree. Test confirmed presence/removal, unknown/stale state, failed/partial sync, folder/tag filtering, disconnect, reupload with a different UUID and multiple device copies. A filtered-out book is not automatically absent; no note or UUID is deleted. Verify accessible labels and isolated-vault visual layout.
 - A newly discovered EPUB/PDF catalog entry under the selected folder creates a card without requesting its EPUB/PDF bytes.
 - Recursive folder membership works without tags; multiple tags use OR with inherited tags. Trash and unrelated folders are excluded.
 - Legacy and modern page order/UUID metadata, zero-based positions, deleted pages, first-page-only positions, malformed timestamps and missing metadata have meaningful tests.

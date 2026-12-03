@@ -67,6 +67,37 @@ export class BookFilters extends Modal {
       ...STATUSES.map((v) => [v, v] as [string, string]),
       ["unset", "Status not set"],
     ]);
+    const reader = root.createEl("fieldset", { cls: "folio-filter-group" });
+    reader.createEl("legend", { cls: "folio-field-label", text: "Reader" });
+    const readerChips = reader.createDiv({
+      cls: "folio-chips",
+      attr: { role: "group", "aria-label": "Reader" },
+    });
+    for (const [value, label] of [
+      [undefined, "All books"],
+      ["present", "On reader"],
+      ["absent", "Not on reader"],
+    ] as const) {
+      const chip = readerChips.createEl("button", {
+        cls: "folio-chip",
+        text: label,
+        attr: {
+          type: "button",
+          "aria-label": `Filter reader: ${label}`,
+          "aria-pressed": String(this.query.reader === value),
+        },
+      });
+      chip.toggleClass("is-active", this.query.reader === value);
+      chip.onclick = () => {
+        this.query.reader = value;
+        this.changed();
+        this.paint();
+      };
+    }
+    reader.createDiv({
+      cls: "folio-muted",
+      text: "Not on reader includes books without a reader link.",
+    });
     for (const [label, key] of [
       ["Genres", "genres"],
       ["Lists", "lists"],
@@ -92,6 +123,7 @@ export class BookFilters extends Modal {
       this.query.genres = [];
       this.query.lists = [];
       this.query.liked = false;
+      this.query.reader = undefined;
       this.changed();
       this.paint();
     };
