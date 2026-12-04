@@ -6,6 +6,7 @@ export class Notice {
   }
 }
 export class Setting {}
+export class Modal {}
 export class ButtonComponent {}
 export function requestUrl(): never {
   throw new Error("Unexpected live network access in a unit test");

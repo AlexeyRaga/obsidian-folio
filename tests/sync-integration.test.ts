@@ -36,8 +36,25 @@ function fixture() {
     root: false,
     cacheUnavailable: false,
     readFailure: false,
+    saveFailure: false,
   };
+  const reader = { title: "Synthetic book", secondCopy: false };
   const saved: SourceSettings[] = [];
+  let failedWritePath: string | undefined;
+  const addBook = (
+    filename: string,
+    p: Properties,
+    body = "Personal [[link]]",
+  ) => {
+    const path = `Books/Library/${filename}.md`;
+    const note = {
+      file: Object.assign(new TFile(), { path }),
+      p: { type: "book", ...p } as Properties,
+      body,
+    };
+    notes.set(path, note);
+    return note;
+  };
   const app = {
     secretStorage: {
       getSecret: (key: string) =>
@@ -80,6 +97,8 @@ function fixture() {
         file: TFile,
         update: (p: Properties) => void,
       ) => {
+        if (file.path === failedWritePath)
+          throw new Error("Synthetic write failure");
         const n = notes.get(file.path)!;
         const p = structuredClone(n.p);
         update(p);
@@ -105,6 +124,7 @@ function fixture() {
           index([
             [id(1), 1],
             [id(2), 2],
+            ...(reader.secondCopy ? [[id(3), 6] as [string, number]] : []),
           ]),
         );
       case `${id(1)}.docSchema`:
@@ -116,6 +136,13 @@ function fixture() {
             [`${id(2)}.content`, 5],
           ]),
         );
+      case `${id(3)}.docSchema`:
+        return response(
+          index([
+            [`${id(3)}.metadata`, 7],
+            [`${id(3)}.content`, 8],
+          ]),
+        );
       case `${id(1)}.metadata`:
         return response(
           JSON.stringify({
@@ -125,17 +152,19 @@ function fixture() {
           }),
         );
       case `${id(2)}.metadata`:
+      case `${id(3)}.metadata`:
         return faults.catalog
           ? response("", 503)
           : response(
               JSON.stringify({
                 type: "DocumentType",
                 parent: id(1),
-                visibleName: "Synthetic book",
+                visibleName: reader.title,
                 lastOpenedPage: 0,
               }),
             );
       case `${id(2)}.content`:
+      case `${id(3)}.content`:
         return response(
           JSON.stringify({
             fileType: "epub",
@@ -150,13 +179,27 @@ function fixture() {
     app,
     settings,
     async () => {
+      if (faults.saveFailure)
+        throw new Error("Synthetic settings write failure");
       saved.push(structuredClone(settings));
     },
     () => "Books/Library",
     undefined,
     transport,
   );
-  return { settings, faults, saved, notes, oldCheckpoint, integration };
+  return {
+    settings,
+    faults,
+    saved,
+    notes,
+    oldCheckpoint,
+    integration,
+    reader,
+    addBook,
+    failWrite: (path?: string) => {
+      failedWritePath = path;
+    },
+  };
 }
 let passed = 0;
 async function test(name: string, run: () => Promise<void>) {
@@ -376,6 +419,208 @@ async function main() {
         before,
       );
       assert.match(Notice.messages.at(-1)!, /1 conflicts/);
+    } finally {
+      f.integration.dispose();
+    }
+  });
+  await test("A reader upload waits for explicit linkage and preserves the catalog card", async () => {
+    const f = fixture();
+    try {
+      f.reader.title = "  Синтетика. Том 1.EPUB ";
+      const catalog = f.addBook("Catalog edition", {
+        title: "синтетика. Том 1",
+        author: ["Synthetic author"],
+        series: [{ name: "Synthetic series", position: 9 }],
+        cover: "[[Cover.jpg]]",
+        rating: 4.5,
+        status: "Paused",
+        "status-source": "manual",
+        "litres-edition-id": "L123",
+        custom: { preserved: true },
+      });
+      f.addBook("Neighboring volume", { title: "Синтетика. Том 2" });
+      const before = structuredClone(catalog.p);
+      f.faults.cacheUnavailable = true;
+      Notice.messages.length = 0;
+      assert.equal(await f.integration.refresh(true), true);
+      assert.equal(f.notes.size, 2);
+      assert.deepEqual(catalog.p, before);
+      assert.deepEqual(
+        f.integration.pendingReviews[0].candidates.map((b) => b.path),
+        [catalog.file.path],
+      );
+      assert.match(Notice.messages[0], /1 awaiting review/);
+      assert.equal(f.integration.hasBookReview(catalog.file.path), true);
+      assert.equal(
+        f.integration.hasBookReview("Books/Library/Neighboring volume.md"),
+        false,
+      );
+      await f.integration.resolveReview(id(2), catalog.file.path);
+      assert.equal(f.integration.hasBookReview(catalog.file.path), false);
+      for (const [key, value] of Object.entries(before)) {
+        assert.deepEqual(catalog.p[key], value);
+      }
+      assert.equal(catalog.body, "Personal [[link]]");
+      assert.equal(catalog.p["remarkable-uuid"], id(2));
+      assert.equal(catalog.p["remarkable-present"], true);
+      assert.equal(await f.integration.refresh(true), true);
+      assert.equal(f.notes.size, 2);
+      assert.equal(f.integration.pendingReviews.length, 0);
+    } finally {
+      f.integration.dispose();
+    }
+  });
+  await test("Same-title editions and multiple device copies require independent decisions", async () => {
+    const f = fixture();
+    try {
+      f.reader.secondCopy = true;
+      const first = f.addBook("Edition A", {
+        title: f.reader.title,
+        isbn: "123",
+      });
+      const second = f.addBook("Edition B", {
+        title: f.reader.title,
+        isbn: "456",
+      });
+      assert.equal(await f.integration.refresh(), true);
+      assert.deepEqual(
+        f.integration.pendingReviews.map((r) => r.candidates.length),
+        [2, 2],
+      );
+      second.p.isbn = "789";
+      await assert.rejects(
+        f.integration.resolveReview(id(2), second.file.path),
+        /review again/,
+      );
+      assert.equal(f.notes.size, 2);
+      await f.integration.resolveReview(id(2), first.file.path);
+      assert.deepEqual(
+        f.integration.pendingReviews[0].candidates.map((b) => b.path),
+        [second.file.path],
+      );
+      await assert.rejects(
+        f.integration.resolveReview(id(3), first.file.path),
+        /review again/,
+      );
+      await f.integration.resolveReview(id(3));
+      assert.equal(f.notes.size, 3);
+      assert.equal(first.p["remarkable-uuid"], id(2));
+      assert.equal(second.p["remarkable-uuid"], undefined);
+      assert.ok(
+        [...f.notes.values()].some(
+          (n) =>
+            n.p["remarkable-uuid"] === id(3) &&
+            n.p["remarkable-link-reviewed"] === true,
+        ),
+      );
+      await f.integration.refresh();
+      assert.equal(f.integration.pendingReviews.length, 0);
+    } finally {
+      f.integration.dispose();
+    }
+  });
+  await test("An existing duplicate is repaired in place and can resume after a failed second write", async () => {
+    const f = fixture();
+    try {
+      await f.integration.refresh();
+      const reader = [...f.notes.values()][0];
+      reader.body = "Reader-side notes [[ref]]";
+      reader.p.custom = "Reader-only value";
+      const annotations = "[[Books/Annotations/reader]]";
+      reader.p["remarkable-annotations"] = annotations;
+      const catalog = f.addBook("Catalog book", {
+        title: f.reader.title,
+        cover: "[[Catalog cover.png]]",
+        status: "Finished",
+        rating: 5,
+      });
+      await f.integration.refresh();
+      const [review] = f.integration.pendingReviews;
+      assert.equal(review.existing, reader.file.path);
+      assert.equal(review.candidates[0].path, catalog.file.path);
+      assert.equal(f.integration.hasBookReview(reader.file.path), true);
+      assert.equal(f.integration.hasBookReview(catalog.file.path), true);
+      f.failWrite(reader.file.path);
+      await assert.rejects(
+        f.integration.resolveReview(id(2), catalog.file.path),
+        /Synthetic write failure/,
+      );
+      assert.equal(reader.p.type, "book");
+      assert.equal(catalog.p["remarkable-uuid"], id(2));
+      await f.integration.refresh();
+      assert.equal(f.integration.pendingReviews[0].canKeepSeparate, false);
+      f.failWrite();
+      await f.integration.resolveReview(id(2), catalog.file.path);
+      assert.equal(reader.p.type, "jacket-linked-source");
+      assert.equal(
+        reader.p["jacket-linked-book"],
+        "[[Books/Library/Catalog book]]",
+      );
+      assert.equal(reader.p.custom, "Reader-only value");
+      assert.equal(reader.body, "Reader-side notes [[ref]]");
+      assert.equal(catalog.body, "Personal [[link]]");
+      assert.equal(catalog.p.status, "Finished");
+      assert.equal(catalog.p.cover, "[[Catalog cover.png]]");
+      assert.equal(catalog.p["remarkable-annotations"], annotations);
+      await f.integration.refresh();
+      assert.equal(f.notes.size, 2);
+      assert.equal(f.integration.pendingReviews.length, 0);
+      assert.equal(
+        [...f.notes.values()].filter((n) => n.p.type === "book").length,
+        1,
+      );
+    } finally {
+      f.integration.dispose();
+    }
+  });
+  await test("Unlink removes reader properties, preserves personal data and blocks the same document on repeat sync", async () => {
+    const f = fixture();
+    try {
+      const catalog = f.addBook("Catalog edition", {
+        title: f.reader.title,
+        cover: "[[Cover.jpg]]",
+        rating: 4.5,
+        status: "Paused",
+        "status-source": "manual",
+        "litres-edition-id": "L123",
+        custom: { preserved: true },
+      });
+      const before = structuredClone(catalog.p);
+      await f.integration.refresh();
+      await f.integration.resolveReview(id(2), catalog.file.path);
+      catalog.p["remarkable-annotations"] = "[[Source notes]]";
+      f.faults.saveFailure = true;
+      await assert.rejects(
+        f.integration.unlink(catalog.file.path, id(2), f.reader.title),
+        /book was kept unchanged/,
+      );
+      assert.equal(catalog.p["remarkable-uuid"], id(2));
+      assert.equal(f.settings.unlinkedDocuments, undefined);
+      f.faults.saveFailure = false;
+      f.failWrite(catalog.file.path);
+      await assert.rejects(
+        f.integration.unlink(catalog.file.path, id(2), f.reader.title),
+        /Sync is paused/,
+      );
+      assert.equal(catalog.p["remarkable-uuid"], id(2));
+      await f.integration.refresh();
+      f.failWrite();
+      await f.integration.unlink(catalog.file.path, id(2), f.reader.title);
+      assert.deepEqual(catalog.p, before);
+      assert.equal(catalog.body, "Personal [[link]]");
+      assert.deepEqual(f.saved.at(-1)?.unlinkedDocuments, [
+        { id: id(2), title: f.reader.title },
+      ]);
+      await f.integration.refresh(true);
+      assert.equal(f.notes.size, 1);
+      assert.equal(f.integration.pendingReviews.length, 0);
+      assert.deepEqual(catalog.p, before);
+      f.reader.secondCopy = true;
+      await f.integration.refresh(true);
+      assert.deepEqual(
+        f.integration.pendingReviews.map((review) => review.source.item.id),
+        [id(3)],
+      );
     } finally {
       f.integration.dispose();
     }

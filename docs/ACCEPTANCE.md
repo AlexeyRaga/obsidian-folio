@@ -21,7 +21,7 @@
 ## reMarkable
 
 - Cover presence overlay and detail state agree. Test confirmed presence/removal, unknown/stale state, failed/partial sync, folder/tag filtering, disconnect, reupload with a different UUID and multiple device copies. A filtered-out book is not automatically absent; no note or UUID is deleted. Verify accessible labels and isolated-vault visual layout.
-- A newly discovered EPUB/PDF catalog entry under the selected folder creates a card without requesting its EPUB/PDF bytes.
+- A newly discovered EPUB/PDF catalog entry under the selected folder creates a card without requesting its EPUB/PDF bytes. When an unlinked same-title library card exists, refresh offers an explicit link or separate card before creating anything. Review distinguishes editions and volumes. Repair of an existing reader duplicate retains both notes and hides the retired card. Partial writes can resume without touching unrelated UUID conflicts.
 - Recursive folder membership works without tags; multiple tags use OR with inherited tags. Trash and unrelated folders are excluded.
 - Legacy and modern page order/UUID metadata, zero-based positions, deleted pages, first-page-only positions, malformed timestamps and missing metadata have meaningful tests.
 - First valid progress initializes new/default statuses as 0% To read, intermediate Reading, 100% Finished. Later 100% does not auto-finish; only 0-to-positive may promote To read to Reading. User Finished/Abandoned/Paused and unknown states survive later device activity. Re-reading is explicit.

@@ -678,3 +678,96 @@ The owner authorized replacing Folio in the primary vault. Disabled and archived
 First public release under the Jacket name and `jacket` ID. See `docs/releases/0.9.1.md` for changes, installation and the upgrade from this project's earlier Folio builds. Existing note format, annotation signatures and cover paths remain compatible.
 
 Release checks: all 17 offline suites passed. Production packaging passed type checking. Verified archive integrity and the embedded `jacket` manifest at version 0.9.1.
+
+### reMarkable links for catalog-first books
+
+Confirmed that source sync indexed only document UUIDs. Catalog-first notes had
+no UUID and the first refresh created metadata-free source cards. Same-title
+unlinked books are now presented for explicit review in Jacket settings.
+Candidate matching uses the title with case, Unicode composition, whitespace
+and a trailing EPUB/PDF extension normalized. Existing UUIDs still drive sync.
+Reuploads without an unlinked candidate still create separate cards.
+
+A confirmed link preserves the chosen library note's catalog fields and body,
+uses the established status policy and carries over the source annotation link
+when repairing an existing duplicate. The existing reader note retains its body
+and path with a link back to the selected card. It leaves the gallery as type
+`jacket-linked-source`. A durable record of the first write allows retry if
+the second write fails. A confirmed separate copy suppresses further review of
+that pairing. Matching uses existing catalog metadata with no additional Cloud
+requests or book-file downloads.
+
+All 17 offline suites passed including 13 sync integration cases. Production
+type checking and packaging passed. In Folio-Test-Vault, synthetic Cloud
+documents and native Obsidian APIs verified the match preview, selection,
+existing duplicate repair, gallery search, retained Paused status and Open
+note navigation to the selected card. Inspected the desktop match preview
+capture. The next step for the reported duplicates is a separately authorized
+live update followed by per-book review. Reel baseline remains 0.9.69 /
+`f3c873f26371080e2c50a6521ad37e522a016f49`. MIT notices are unchanged. No
+primary-vault changes or release.
+
+The owner authorized installing the reader-match fix in SecondBrain. Updated
+only the five Jacket plugin artifacts, kept a rollback copy of the previous
+artifacts and verified all five installed SHA-256 hashes. Obsidian loaded
+Jacket 0.9.1 with the new match resolver. Temporarily paused start-up sync during
+reload and restored the previous automatic-sync setting and byte-identical
+plugin configuration. The book paths and Reel's enabled state were unchanged.
+No manual Cloud refresh, review decisions or note edits were performed as part
+of installation.
+
+### Reader-match indicators in the library
+
+Pending matches now mark the candidate book note and any existing reader card
+in grid/list captions and dense covers. The card's accessible label includes
+the review state. The book detail action opens the scoped review directly,
+using the same confirmation flow as settings. Resolving a match updates both
+views without saving extra note properties.
+
+All 17 offline suites passed, followed by a focused run of the 13 sync
+integration tests with the card-state assertions. Production type checking and
+packaging passed. Native isolated desktop QA covered background refresh,
+grid/list/dense indicators, the book-scoped modal, resolution and removal,
+search, status and note navigation. Updated the installed Jacket in SecondBrain
+with verified artifact hashes, preserved configuration, book paths, Reel state,
+and in-memory reviews. Read-only verification found one pending match on one
+card and automatic sync enabled. No live note edits or manual sync during
+deployment. Reel baseline 0.9.69 / `f3c873f26371080e2c50a6521ad37e522a016f49`;
+MIT notices unchanged.
+
+### One-click reader review and unlink
+
+Replaced the caption with a cover link icon in the normal reader badge position
+and added a thin accent frame. A single candidate is shown directly and
+confirmed by one **Link reader** click. Several candidates still require a
+selection. The cloud fixtures supply a device UUID and visible title, so title
+agreement remains a suggestion and does not establish an edition identity.
+
+**More actions → Unlink reader** clears the selected note's reader properties
+and keeps its status, body and catalog data. Jacket saves the document UUID as
+excluded before changing the note. On a note write failure the exclusion stays
+in place and the user can retry. The settings panel can allow that UUID to
+sync again. Other device copies remain eligible and annotation files are
+preserved.
+
+All 17 offline suites passed, including 14 sync integration cases. Production
+type checking and packaging passed. Isolated Obsidian verified grid, list and
+dense cover markers, the frame, confirmation without a dropdown, unlink from
+the detail menu, preservation and repeat refresh. Installed the update in
+SecondBrain and verified all five artifacts, settings, book paths, Reel state
+and the one pending review. No live links were confirmed or removed. Reel
+baseline remains 0.9.69 / `f3c873f26371080e2c50a6521ad37e522a016f49`; MIT
+notices unchanged.
+
+Removed the duplicate browser-native tooltip from the reader badge and kept
+the Obsidian tooltip and accessible label. Verified one review tooltip on
+hover in the isolated desktop vault. The production build/type check passed.
+Installed in SecondBrain with all five artifact hashes verified and existing
+settings and book paths preserved.
+
+### Jacket 0.9.2 release
+
+Prepared the 0.9.2 patch with reader matching, duplicate resolution, unlink
+and the cover feedback refinements. All 17 offline suites passed. Production
+packaging and ZIP integrity checks passed. Publication uses the existing
+tagged GitHub Actions workflow.

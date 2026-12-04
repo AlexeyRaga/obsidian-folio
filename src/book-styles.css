@@ -281,6 +281,12 @@
 .jacket-catalog-rating { font-size: var(--font-smallest); color: var(--text-muted); line-height: 1.4; }
 .jacket-cell-caption > .jacket-catalog-rating { margin-top: 4px; }
 .jacket-reader-state { color: var(--text-muted); }
+.jacket-view button.jacket-reader-review { color: var(--text-accent); }
+.jacket-view .jacket-cell-poster.needs-reader-review {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+.jacket-view .jacket-reader-presence.is-review { color: var(--text-on-accent); background: var(--interactive-accent); }
 
 /* Reading status and liked remain independent cover markers. */
 .jacket-cell-poster .jacket-cell-status-icon {

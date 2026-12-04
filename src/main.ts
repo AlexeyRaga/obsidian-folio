@@ -9,6 +9,7 @@ import {
 } from "obsidian";
 import { applyUserPatch, Book, readBook, UserPatch } from "./books";
 import { BookNoteSession } from "./notes/session";
+import { UUID } from "./remarkable/cloud";
 import { Candidate } from "./metadata/catalog";
 import { SeriesEdit } from "./metadata/series-editor";
 import { SeriesBrowser } from "./ui/series-browser";
@@ -146,6 +147,15 @@ export default class JacketPlugin extends Plugin {
   readerSyncHealthy(): boolean {
     return this.settings.remarkable.retryPending !== true;
   }
+  hasReaderMatch(path: string): boolean {
+    return this.remarkable.hasBookReview(path);
+  }
+  unlinkReader(book: Book): void {
+    this.remarkable.confirmUnlink(book);
+  }
+  reviewReaderMatch(path: string): void {
+    this.remarkable.openBookReview(path);
+  }
   readerConnected(): boolean {
     return this.remarkable?.isConnected() ?? false;
   }
@@ -251,6 +261,15 @@ export default class JacketPlugin extends Plugin {
         this.settings.remarkable.retryPending = source.retryPending;
       if (typeof source.syncAnnotations === "boolean")
         this.settings.remarkable.syncAnnotations = source.syncAnnotations;
+      if (Array.isArray(source.unlinkedDocuments))
+        this.settings.remarkable.unlinkedDocuments =
+          source.unlinkedDocuments.filter(
+            (document): document is { id: string; title: string } =>
+              !!document &&
+              typeof document.id === "string" &&
+              UUID.test(document.id) &&
+              typeof document.title === "string",
+          );
       if (Array.isArray(source.includeTags))
         this.settings.remarkable.includeTags = source.includeTags.filter(
           (v): v is string => typeof v === "string",
@@ -266,6 +285,10 @@ export default class JacketPlugin extends Plugin {
       },
       () => this.settings.libraryFolder,
     );
+    this.remarkable.onReviewsChanged = () => {
+      for (const leaf of this.app.workspace.getLeavesOfType(VIEW))
+        if (leaf.view instanceof JacketView) leaf.view.refresh();
+    };
     this.app.workspace.onLayoutReady(() => this.remarkable.start());
     this.addCommand({
       id: "refresh-remarkable",

@@ -56,16 +56,35 @@ cycles, missing parents, notebooks and unrelated folders are excluded.
 
 ## Local state and ownership
 
-A document UUID is the matching key. New notes use a deterministic UUID filename
-inside the configured library; same-title documents remain separate cards.
-Multiple local notes with one UUID are conflicts and are skipped. No title-based
-merge or canonical work match is attempted. Existing note bodies, status,
-rating, covers, catalog identities, history and unknown properties are untouched.
-Only source-owned properties are updated via processFrontMatter. Identical
-snapshots skip writes entirely. Source disappearance never deletes/detaches a
-card. `remarkable-present: true` means last confirmed discovery, not an
-assertion that a later incomplete/missing source is still present; absence
-reconciliation is not implemented in this preview.
+The document UUID controls source updates. A new document with an unlinked
+library book of the same normalized title waits under **Settings → Jacket →
+reMarkable Cloud → Review reader matches**. After a manual or scheduled
+refresh, affected cards have a thin accent frame and a link icon in the upper
+left of the cover. **Review reader match** in book details opens the choices
+for that book. When there is one candidate, **Link reader** confirms it
+directly. For several editions, select the library card before confirming.
+**Add separate card** keeps an independent copy of the reader document.
+
+The book's **More actions → Unlink reader** removes its reader UUID and
+snapshot properties while preserving the book's reading status and notes.
+Jacket pauses sync for that document UUID to prevent the next refresh from
+recreating the link or a duplicate. **Settings → Jacket → reMarkable Cloud →
+Unlinked reader documents → Allow sync** makes it eligible on the next refresh.
+Previously imported annotation files remain in the vault.
+
+The same panel shows existing reader cards that have a same-title unlinked
+candidate. It previews both note paths. **Link reader** attaches position,
+presence and any imported annotation link to the selected library book. The
+original reader note keeps its path, body and properties and links to the
+library book. Its type changes to `jacket-linked-source` so its card leaves the
+gallery. Use **Keep separate** for different books or independent copies. If the
+second write fails, refresh and complete the same link from the panel. Annotation
+imports for newly linked books run on the next refresh.
+
+Unexpected UUID conflicts are skipped. Source updates preserve personal and
+catalog metadata and skip identical snapshots. Removing a document from the
+reader leaves the local note and its UUID in place. `remarkable-present` stores
+the last confirmed catalog state. Incomplete catalog evidence preserves it.
 
 Existing source properties are retained: remarkable-uuid/name/folder/tags/format,
 page/page-count/progress/last-opened. Additional source fields:
@@ -104,10 +123,8 @@ cancels in-flight requests before further writes. Requests already in the host
 network stack may finish receiving bytes. A manual Refresh now and Cancel refresh
 remain available; the UI reports catalog/annotation stages and counters.
 
-There is no persistent metadata cache,
-source absence reconciliation, explicit matching of multiple device copies to
-one work, or migration preview/backups/rollback yet. The catalog is reread on
-refresh; unchanged local properties are not rewritten. Physical mobile behavior
+The catalog is reread on refresh. Unchanged local properties are preserved
+without a write. Each device copy has its own UUID and link. Physical mobile behavior
 still needs physical-device validation. Authentication, folder discovery and
 the first source positions have now been exercised against the real account.
 Settings have DOM checks,

@@ -49,6 +49,9 @@ export interface LibraryHost {
   noteDrafts?: Map<TFile, BookNoteSession>;
   books(): Book[];
   readerConnected?(): boolean;
+  hasReaderMatch?(path: string): boolean;
+  reviewReaderMatch?(path: string): void;
+  unlinkReader?(book: Book): void;
   update(path: string, patch: UserPatch): Promise<void>;
   openNote(path: string, source: string, newTab?: boolean): Promise<void>;
   editSeries(book: Book): void;
@@ -682,7 +685,9 @@ export class JacketView extends ItemView {
         const section = this.result.createEl("section", {
           cls: "jacket-series-group",
         });
-        const heading = section.createEl("h3", { cls: "jacket-series-heading" });
+        const heading = section.createEl("h3", {
+          cls: "jacket-series-heading",
+        });
         const toggle = heading.createEl("button", {
           cls: "jacket-series-toggle",
           attr: {
@@ -694,7 +699,10 @@ export class JacketView extends ItemView {
         const label = toggle.createSpan({ cls: "jacket-series-label" });
         label.createSpan({ text: group.title });
         if (group.authors)
-          label.createSpan({ cls: "jacket-series-author", text: group.authors });
+          label.createSpan({
+            cls: "jacket-series-author",
+            text: group.authors,
+          });
         toggle.createSpan({
           cls: "jacket-series-count",
           text: `${group.books.length} ${group.books.length === 1 ? "book" : "books"}`,
@@ -757,12 +765,13 @@ export class JacketView extends ItemView {
       cls: this.layout === "list" ? "jacket-list" : "jacket-grid",
     });
     for (const b of rows) {
+      const needsReaderReview = this.plugin.hasReaderMatch?.(b.path);
       const cell = grid.createDiv({
         cls: this.layout === "list" ? "jacket-cell jacket-row" : "jacket-cell",
         attr: {
           role: "button",
           tabindex: "0",
-          "aria-label": `${b.title}, ${b.status ?? "Status not set"}${b.rating != null ? `, rated ${b.rating} out of 5` : ""}`,
+          "aria-label": `${b.title}, ${b.status ?? "Status not set"}${b.rating != null ? `, rated ${b.rating} out of 5` : ""}${needsReaderReview ? ", reader match to review" : ""}`,
         },
       });
       const poster = cell.createDiv({
@@ -773,16 +782,18 @@ export class JacketView extends ItemView {
       });
       this.plugin.cover(poster, b);
       const presence = readerPresence(b.properties);
-      const presenceLabel = READER_PRESENCE_LABELS[presence];
-      if (presence === "present") {
+      if (needsReaderReview) poster.addClass("needs-reader-review");
+      if (needsReaderReview || presence === "present") {
+        const label = needsReaderReview
+          ? "Reader match to review"
+          : READER_PRESENCE_LABELS[presence];
         const badge = poster.createDiv({
-          cls: "jacket-reader-presence",
-          attr: {
-            role: "img",
-            "aria-label": presenceLabel,
-          },
+          cls: needsReaderReview
+            ? "jacket-reader-presence is-review"
+            : "jacket-reader-presence",
+          attr: { role: "img", "aria-label": label },
         });
-        setIcon(badge, "tablet");
+        setIcon(badge, needsReaderReview ? "link" : "tablet");
       }
       const catalogScore = bookCatalogRating(b.properties);
       const statusIcon =
@@ -898,7 +909,9 @@ export class JacketView extends ItemView {
         this.selected = b.path;
         this.render();
         if (this.scroller) this.scroller.scrollTop = 0;
-        this.contentEl.querySelector<HTMLButtonElement>(".jacket-back")?.focus();
+        this.contentEl
+          .querySelector<HTMLButtonElement>(".jacket-back")
+          ?.focus();
       };
       cell.onclick = open;
       cell.onkeydown = (e) => {
@@ -1033,6 +1046,13 @@ export class JacketView extends ItemView {
               .catch(() => new Notice("Jacket: could not copy the note link."));
           }),
       );
+      if (b.properties["remarkable-uuid"] && this.plugin.unlinkReader)
+        menu.addItem((item) =>
+          item
+            .setTitle("Unlink reader")
+            .setIcon("unlink")
+            .onClick(() => this.plugin.unlinkReader?.(b)),
+        );
       const bounds = more.getBoundingClientRect();
       menu.showAtPosition({ x: bounds.left, y: bounds.bottom });
     });
@@ -1105,6 +1125,14 @@ export class JacketView extends ItemView {
             "Based on the reader cloud catalog; offline device availability is not verified.",
         },
       });
+    }
+    if (this.plugin.hasReaderMatch?.(b.path)) {
+      const review = facts.createEl("button", {
+        cls: "jacket-reader-review",
+        text: "Review reader match",
+        attr: { type: "button" },
+      });
+      review.onclick = () => this.plugin.reviewReaderMatch?.(b.path);
     }
     const overview =
       text(b.properties.description) || text(b.properties.overview);
@@ -1227,7 +1255,9 @@ export class JacketView extends ItemView {
       }
     const position = readingPositionLabel(b);
     if (position) {
-      const box = main.createDiv({ cls: "jacket-panel jacket-reading-position" });
+      const box = main.createDiv({
+        cls: "jacket-panel jacket-reading-position",
+      });
       box.createDiv({ cls: "jacket-panel-title", text: "Device position" });
       box.createDiv({ text: position });
       const percent = b.properties["remarkable-progress"];
