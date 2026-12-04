@@ -697,7 +697,7 @@ export class BatchCoversModal extends Modal {
       this.render();
     }
   }
-  private async applyRow(row: Row): Promise<void> {
+  private async applyRow(row: Row): Promise<boolean> {
     this.syncRows();
     if (!this.rows.includes(row))
       throw new Error("Book identity changed; review again");
@@ -710,7 +710,7 @@ export class BatchCoversModal extends Modal {
     const changes = this.fillMetadata
       ? enrichmentChanges(row.snapshot, candidate)
       : [];
-    const path = await this.repository.apply(
+    const { path, filenameUpdateFailed } = await this.repository.apply(
       candidate,
       changes,
       row.snapshot,
@@ -724,30 +724,34 @@ export class BatchCoversModal extends Modal {
       ? "Metadata changes available — Review"
       : "Applied";
     row.selected = false;
+    return filenameUpdateFailed === true;
   }
   private async apply(): Promise<void> {
     if (this.busy) return;
     this.busy = true;
     this.stop = false;
     let applied = 0,
-      failed = 0;
+      failed = 0,
+      filenameFailures = 0;
+    const summary = () =>
+      `${applied} books updated; ${failed} failed.${filenameFailures ? ` Could not update ${filenameFailures} managed filename(s).` : ""}`;
     try {
       for (const row of this.rows.filter(
         (r) => r.selected && (r.proposal || r.candidate) && !r.imageError,
       )) {
         if (!this.alive || this.stop) break;
         try {
-          await this.applyRow(row);
+          if (await this.applyRow(row)) filenameFailures++;
           applied++;
         } catch {
           row.state = "Apply failed — review current note before retrying";
           row.selected = false;
           failed++;
         }
-        this.status = `${applied} books updated; ${failed} failed.`;
+        this.status = summary();
         this.render();
       }
-      new Notice(`Folio library: ${applied} updated, ${failed} failed.`);
+      new Notice(`Folio library: ${summary()}`);
     } finally {
       this.busy = false;
       this.render();

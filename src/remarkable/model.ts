@@ -52,9 +52,17 @@ export function position(
     page: index + 1,
     count: pages.length,
     percent:
-      pages.length === 1
+      index === 0
         ? 0
-        : Math.round((index / (pages.length - 1)) * 1000) / 10,
+        : index === pages.length - 1
+          ? 100
+          : Math.min(
+              99.9,
+              Math.max(
+                0.1,
+                Math.round((index / (pages.length - 1)) * 1000) / 10,
+              ),
+            ),
     pageID: pages[index],
   };
   // Source uses epoch-millisecond strings. Keep raw precision; reject invalid dates.

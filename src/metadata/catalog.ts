@@ -598,6 +598,22 @@ export function previewMetadata(
       !(key === "series" && !empty(current["position-in-series"])),
   }));
 }
+/** Keep each provider's active work and edition binding consistent. */
+export function bindCatalogIdentity(
+  current: Properties,
+  candidate: Candidate,
+): void {
+  const workKey = `${candidate.provider}-work-id`;
+  const editionKey = `${candidate.provider}-edition-id`;
+  if (candidate.scope === "work") {
+    if (current[workKey] !== candidate.id) delete current[editionKey];
+    current[workKey] = candidate.id;
+  } else {
+    if (candidate.workId) current[workKey] = candidate.workId;
+    else if (current[editionKey] !== candidate.id) delete current[workKey];
+    current[editionKey] = candidate.id;
+  }
+}
 export function applyMetadata(
   current: Properties,
   changes: Change[],
@@ -714,9 +730,6 @@ export function applyMetadata(
     current["metadata-scope"] =
       candidate.scope === "work" ? "original work" : "edition";
     current["metadata-updated"] = new Date().toISOString();
-    if (candidate.workId)
-      current[`${candidate.provider}-work-id`] = candidate.workId;
-    if (candidate.scope === "edition")
-      current[`${candidate.provider}-edition-id`] = candidate.id;
+    bindCatalogIdentity(current, candidate);
   }
 }

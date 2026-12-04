@@ -648,3 +648,13 @@ Fetched origin and rebased main (already current). Rewrote README around feature
 ### 2026-12-04 — Release 0.9.0
 
 Prepared 0.9.0 with inline autosaving Markdown notes, standard pencil/check header controls and refreshed README. All 17 test suites passed; npm run package passed (typecheck, production build, installable ZIP), git diff --check clean. Native inline-note acceptance: 11 checks passed before release, with no subsequent runtime changes. Release notes: docs/releases/0.9.0.md. Publication uses the existing tagged GitHub Actions workflow.
+
+### Code review fixes
+
+- Annotation updates preserve literal replacement characters and verify as unchanged on the next refresh.
+- Catalog updates keep work and edition IDs consistent per provider. A same-work enrichment retains its edition link. A different work clears that provider's unverified edition link. Field provenance and other providers' links remain available.
+- Reading status uses page boundaries. Interior pages of long documents display between 0.1% and 99.9%. Existing status values follow the normal sync policy.
+- Inline notes offer an explicit discard-and-reload action after a body conflict. Recoverable write errors still offer Retry. The native inline-notes fixture now lives outside the gallery fixture folder.
+- Metadata writes return the actual saved path and report automatic filename failures separately in both the single-book and batch flows.
+
+All 17 offline suites passed, including regressions for the review cases. The production build passed with type checking. All 12 native inline-note checks passed in Folio-Test-Vault, including restoring preview from the externally merged file. Build artifacts were refreshed in that isolated vault. No primary-vault installation, migration, or release was performed. Reel baseline remains 0.9.69 / f3c873f26371080e2c50a6521ad37e522a016f49. MIT notices are unchanged.

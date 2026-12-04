@@ -253,6 +253,35 @@ async function main() {
     assert.equal(p.title, "Book");
     assert.deepEqual(p.author, ["Author"]);
   });
+  await test("Managed filename failure reports the saved metadata and actual path", async () => {
+    const f = fixture();
+    const path = "Books/Library/Old.md";
+    const c = candidate();
+    const note = f.add(path, {
+      type: "book",
+      title: "Old",
+      "folio-managed-title": "Old",
+      "folio-managed-filename": "Old.md",
+    });
+    let renameAttempts = 0;
+    f.app.fileManager.renameFile = async () => {
+      renameAttempts++;
+      throw new Error("Synthetic rename failure");
+    };
+    const snapshot = structuredClone(note.p);
+    const changes = previewMetadata(snapshot, c).map((change) => ({
+      ...change,
+      selected: true,
+    }));
+    assert.deepEqual(
+      await f.repo.apply(c, changes, snapshot, readBook(path, snapshot)),
+      { path, filenameUpdateFailed: true },
+    );
+    assert.equal(renameAttempts, 1);
+    assert.equal(f.writes, 1);
+    assert.equal(note.p.title, "Book");
+    assert.equal(note.p["folio-managed-filename"], "Old.md");
+  });
   await test("Queued Add requests cannot duplicate an edition before metadata cache publication", async () => {
     const f = fixture(),
       c = candidate();

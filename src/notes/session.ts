@@ -35,7 +35,7 @@ export class NoteBodyConflict extends Error {
 /** Per-view draft. Writes replace only the body of the latest file, never a frontmatter snapshot. */
 export class BookNoteSession {
   text: string;
-  error?: string;
+  private failure?: { message: string; bodyConflict: boolean };
   saving = false;
   private timer?: ReturnType<typeof setTimeout>;
   private pending?: Promise<void>;
@@ -71,6 +71,12 @@ export class BookNoteSession {
   get dirty(): boolean {
     return this.text !== this.baseline;
   }
+  get error(): string | undefined {
+    return this.failure?.message;
+  }
+  get bodyConflict(): boolean {
+    return this.failure?.bodyConflict === true;
+  }
   listen(callback: () => void): () => void {
     this.listeners.add(callback);
     return () => this.listeners.delete(callback);
@@ -91,7 +97,8 @@ export class BookNoteSession {
     }, this.delay);
   }
   async retry(): Promise<void> {
-    this.error = undefined;
+    this.failure = undefined;
+    this.notify();
     await this.flush();
   }
   async flush(): Promise<void> {
@@ -136,13 +143,18 @@ export class BookNoteSession {
         this.baseline = next;
       })
       .catch((error) => {
-        this.error =
-          error instanceof NoteBodyConflict
-            ? error.message
-            : error instanceof Error &&
-                /identity|no longer|replaced|draft is kept/.test(error.message)
-              ? "The note or its identity changed, or it could not be saved. Your draft is kept here. Open note to review it."
-              : "Could not save notes. Your draft is kept here. Retry or use Open note.";
+        this.failure = {
+          bodyConflict: error instanceof NoteBodyConflict,
+          message:
+            error instanceof NoteBodyConflict
+              ? error.message
+              : error instanceof Error &&
+                  /identity|no longer|replaced|draft is kept/.test(
+                    error.message,
+                  )
+                ? "The note or its identity changed, or it could not be saved. Your draft is kept here. Open note to review it."
+                : "Could not save notes. Your draft is kept here. Retry or use Open note.",
+        };
       })
       .finally(() => {
         this.pending = undefined;

@@ -32,12 +32,13 @@ const literal = (s) =>
   `String.fromCharCode(${Array.from(s)
     .map((c) => c.charCodeAt(0))
     .join(",")})`;
-const path = "Books/Library/Inline notes QA.md";
+const folder = "Inline Notes QA";
+const path = `${folder}/Inline notes QA.md`;
 const original =
   "---\ntype: book\ntitle: Inline notes QA\nauthor: [Synthetic Author]\nstatus: Reading\nrating: 3\nliked: false\nfolio-qa: true\ncustom: keep\n---\n\n## My notes\n\nOriginal [[link]]\n\n## Other section\nKeep this.\n";
 cli("plugin:reload", "id=folio");
 evaluate(
-  `const p=app.plugins.plugins.folio;if(!p.noteDrafts)throw Error('Inline-notes build not loaded');if(p.settings.remarkable.rootFolder)throw Error('Test vault must have no source account');p.settings.libraryFolder='Books/Library';await p.open();const v=app.workspace.getLeavesOfType('folio-library')[0].view;window.__inlineQA={selected:v.selected,query:structuredClone(v.query),scroll:v.scroller?.scrollTop??0};const file=app.vault.getAbstractFileByPath(${JSON.stringify(path)});if(file){if(app.metadataCache.getFileCache(file)?.frontmatter?.['folio-qa']!==true)throw Error('Not a marked test note');await app.vault.modify(file,${literal(original)});}else await app.vault.create(${JSON.stringify(path)},${literal(original)});return true;`,
+  `const p=app.plugins.plugins.folio;if(!p.noteDrafts)throw Error('Inline-notes build not loaded');if(p.settings.remarkable.rootFolder)throw Error('Test vault must have no source account');const folder=${JSON.stringify(folder)};if(!app.vault.getAbstractFileByPath(folder))await app.vault.createFolder(folder);await p.open();const v=app.workspace.getLeavesOfType('folio-library')[0].view;window.__inlineQA={selected:v.selected,query:structuredClone(v.query),scroll:v.scroller?.scrollTop??0,folder:p.settings.libraryFolder};p.settings.libraryFolder=folder;const file=app.vault.getAbstractFileByPath(${JSON.stringify(path)});if(file){if(app.metadataCache.getFileCache(file)?.frontmatter?.['folio-qa']!==true)throw Error('Not a marked test note');await app.vault.modify(file,${literal(original)});}else await app.vault.create(${JSON.stringify(path)},${literal(original)});return true;`,
 );
 const results = [];
 const check = (value, label) => {
@@ -57,7 +58,12 @@ try {
     `return !!document.querySelector('.folio-notes-header [aria-label="Edit personal notes"]');`,
     Boolean,
   );
-  check(evaluate(`const h=document.querySelector('.folio-notes-header');const a=h.querySelector('.folio-notes-toolbar');const t=h.querySelector('[role="tab"]');const b=a.querySelector('button');const x=t.getBoundingClientRect(),y=b.getBoundingClientRect();const aligned=Math.abs((x.top+x.bottom-y.top-y.bottom)/2)<3;h.querySelectorAll('[role="tab"]')[1].click();const hidden=a.hidden; t.click();return aligned&&hidden&&!a.hidden;`), "Notes actions align with tabs and hide on Annotations");
+  check(
+    evaluate(
+      `const h=document.querySelector('.folio-notes-header');const a=h.querySelector('.folio-notes-toolbar');const t=h.querySelector('[role="tab"]');const b=a.querySelector('button');const x=t.getBoundingClientRect(),y=b.getBoundingClientRect();const aligned=Math.abs((x.top+x.bottom-y.top-y.bottom)/2)<3;h.querySelectorAll('[role="tab"]')[1].click();const hidden=a.hidden; t.click();return aligned&&hidden&&!a.hidden;`,
+    ),
+    "Notes actions align with tabs and hide on Annotations",
+  );
   evaluate(
     `document.querySelector('[aria-label="Edit personal notes"]').click();return true;`,
   );
@@ -212,9 +218,22 @@ try {
     "/tmp/folio-inline-notes-conflict.png",
     Buffer.from(screenshot.data, "base64"),
   );
+  evaluate(
+    `const f=app.vault.getAbstractFileByPath(${JSON.stringify(path)});await app.vault.process(f,text=>text.replace('External body edit','Merged external edit and local draft'));const b=document.querySelector('.folio-notes-discard');if(!b||b.hidden)throw Error('Missing conflict recovery action');b.click();return true;`,
+  );
+  await poll(
+    `return document.querySelector('.folio-notes-preview')?.textContent.includes('Merged external edit and local draft');`,
+    Boolean,
+  );
+  check(
+    evaluate(
+      `const p=app.plugins.plugins.folio,f=app.vault.getAbstractFileByPath(${JSON.stringify(path)});return !p.noteDrafts.has(f)&&!document.querySelector('.folio-notes-editor');`,
+    ),
+    "Discard draft reloads the merged file and leaves preview ready to edit again",
+  );
   console.log(`${results.length} inline notes native checks passed`);
 } finally {
   evaluate(
-    `const p=app.plugins.plugins.folio,f=app.vault.getAbstractFileByPath(${JSON.stringify(path)});const session=f&&p.noteDrafts?.get(f);if(session)await session.flush();if(f)p.noteDrafts?.delete(f);const v=app.workspace.getLeavesOfType('folio-library')[0].view,s=window.__inlineQA;v.selected=s?.selected;v.query=s?.query??v.query;v.render();if(v.scroller)v.scroller.scrollTop=s?.scroll??0;delete window.__inlineQA;return true;`,
+    `const p=app.plugins.plugins.folio,f=app.vault.getAbstractFileByPath(${JSON.stringify(path)});const session=f&&p.noteDrafts?.get(f);if(session)await session.flush();if(f)p.noteDrafts?.delete(f);const v=app.workspace.getLeavesOfType('folio-library')[0].view,s=window.__inlineQA;if(s)p.settings.libraryFolder=s.folder;v.selected=s?.selected;v.query=s?.query??v.query;v.render();if(v.scroller)v.scroller.scrollTop=s?.scroll??0;delete window.__inlineQA;return true;`,
   );
 }

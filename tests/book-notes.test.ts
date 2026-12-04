@@ -128,6 +128,7 @@ async function main() {
     const external = f.content;
     await s.flush();
     assert.match(s.error!, /changed elsewhere/);
+    assert.equal(s.bodyConflict, true);
     assert.equal(f.content, external);
     assert.equal(s.text, "My draft\n");
     assert.equal(s.dirty, true);

@@ -117,10 +117,13 @@ function replaceManaged(
     JSON.stringify(current.state) !== JSON.stringify(expectedState)
   )
     throw new AnnotationConflict();
-  return withProperties(content.replace(expected, replacement), {
-    ...frontmatter(content),
-    ...stateProperties(nextState),
-  });
+  return withProperties(
+    content.replace(expected, () => replacement),
+    {
+      ...frontmatter(content),
+      ...stateProperties(nextState),
+    },
+  );
 }
 export class AnnotationRepository {
   constructor(

@@ -7,7 +7,13 @@ import {
   parseYaml,
 } from "obsidian";
 import { Book, Properties } from "../books";
-import { applyMetadata, Candidate, Change, same } from "./catalog";
+import {
+  applyMetadata,
+  bindCatalogIdentity,
+  Candidate,
+  Change,
+  same,
+} from "./catalog";
 import { CatalogClient } from "./client";
 import { bookPath, managedTitle, renameManagedBook } from "../book-names";
 import { assertBookIdentity } from "./identity";
@@ -79,7 +85,7 @@ export class MetadataRepository {
     snapshot: Properties,
     existing?: Book,
     coverURL?: string,
-  ): Promise<string> {
+  ): Promise<{ path: string; filenameUpdateFailed?: true }> {
     // Capture before enqueueing, including nested field values and provenance.
     candidate = structuredClone(candidate);
     snapshot = structuredClone(snapshot);
@@ -156,8 +162,12 @@ export class MetadataRepository {
           if (updateTitle) p["folio-managed-title"] = p.title;
           updated = structuredClone(p);
         });
-        await renameManagedBook(this.app, file, updated);
-        return file.path;
+        try {
+          await renameManagedBook(this.app, file, updated);
+        } catch {
+          return { path: file.path, filenameUpdateFailed: true };
+        }
+        return { path: file.path };
       }
       const p: Properties = {
         type: "book",
@@ -167,9 +177,7 @@ export class MetadataRepository {
       applyMetadata(p, selected, candidate, snapshot["metadata-field-sources"]);
       if (!p.title) p.title = candidate.title;
       // Identity belongs to the explicit selection even if no bibliographic field needed replacing.
-      p[idField] = candidate.id;
-      if (candidate.workId)
-        p[`${candidate.provider}-work-id`] = candidate.workId;
+      bindCatalogIdentity(p, candidate);
       p["folio-managed-title"] = p.title;
       const path = bookPath(
         folder,
@@ -179,7 +187,7 @@ export class MetadataRepository {
       p["folio-managed-filename"] = path.split("/").pop();
       await this.ensureFolder(folder);
       await this.app.vault.create(path, `---\n${stringifyYaml(p)}---\n\n`);
-      return path;
+      return { path };
     });
   }
 }

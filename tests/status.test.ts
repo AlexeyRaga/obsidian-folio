@@ -1,9 +1,10 @@
 import * as assert from "node:assert/strict";
 import { readingStatusPatch } from "../src/remarkable/status";
 import { applyUserPatch, Properties } from "../src/books";
+import { position as devicePosition } from "../src/remarkable/model";
 const position = (percent: number) => ({
-  page: percent === 0 ? 1 : 2,
-  count: 2,
+  page: percent === 0 ? 1 : percent === 100 ? 3 : 2,
+  count: 3,
   percent,
 });
 let count = 0;
@@ -112,5 +113,36 @@ test("Manual selection before first position is tracked; no events or dates are 
   assert.equal(p.custom, "keep");
   assert.equal(p.finished, undefined);
   assert.equal(p["reading-history"], undefined);
+});
+test("Only actual endpoints classify as To read or Finished, even in very long books", () => {
+  const pages = Array.from({ length: 2501 }, (_, index) => String(index));
+  for (const [index, percent, status] of [
+    [0, 0, "To read"],
+    [1, 0.1, "Reading"],
+    [2499, 99.9, "Reading"],
+    [2500, 100, "Finished"],
+  ] as const) {
+    const snapshot = devicePosition({ pages }, { lastOpenedPage: index });
+    assert.equal(snapshot?.percent, percent);
+    assert.equal(readingStatusPatch({}, snapshot).status, status);
+  }
+  assert.equal(readingStatusPatch({}, position(0)).status, "To read");
+  assert.equal(
+    readingStatusPatch({}, { page: 1, count: 1, percent: 0 }).status,
+    "To read",
+  );
+  const oldSnapshot = {
+    status: "To read",
+    "remarkable-progress-initialized": true,
+    "remarkable-progress": 0,
+    "remarkable-page": 2,
+    "remarkable-page-count": 2501,
+  };
+  const next = { page: 3, count: 2501, percent: 0.1 };
+  assert.deepEqual(readingStatusPatch(oldSnapshot, next), {});
+  assert.equal(
+    readingStatusPatch({ ...oldSnapshot, "remarkable-page": 1 }, next).status,
+    "Reading",
+  );
 });
 console.log(`${count} reading-status policy tests passed`);

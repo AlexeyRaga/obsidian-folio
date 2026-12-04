@@ -378,6 +378,31 @@ async function main() {
     );
     assert.equal(writes, before);
   });
+  await test("Updating annotations preserves literal dollar sequences and the recorded body hash", async () => {
+    const literal = "Price $$20, $& and $' are literal.";
+    snapshot = {
+      signature: await digest("literal replacements"),
+      unchanged: false,
+      files: [
+        await annotationFile(
+          encode(
+            JSON.stringify({
+              highlights: [
+                [{ text: literal, start: 0, length: literal.length }],
+              ],
+            }),
+          ),
+          "highlights",
+        ),
+      ],
+    };
+    const repository = new AnnotationRepository(app);
+    assert.equal(await repository.sync(item, card as never, load), "updated");
+    const managed = managedAnnotations(data.get(notePath)!);
+    assert.ok(managed.body.includes(quoteLines(literal)));
+    assert.equal(await digest(managed.body), managed.state.bodyHash);
+    assert.equal(await repository.sync(item, card as never, load), "unchanged");
+  });
   await test("Personal text outside managed blocks survives updates; SVG assets remain immutable", async () => {
     data.set(notePath, data.get(notePath) + "\nPersonal source comments.\n");
     snapshot = {

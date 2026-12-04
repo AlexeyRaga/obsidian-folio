@@ -409,6 +409,35 @@ test("Changing only a cover cannot reassign book work/edition identity", () => {
   assert.equal(p["cover-edition"], edition.id);
   assert.equal(p.cover, "[[New.jpg]]");
 });
+test("Active catalog identities stay paired across work and edition updates", () => {
+  const p: Record<string, unknown> = {
+    "openlibrary-work-id": "OL1W",
+    "openlibrary-edition-id": "OL1M",
+    "litres-edition-id": "100",
+  };
+  const apply = (scope: "work" | "edition", id: string, workId?: string) => {
+    const candidate = { ...edition, scope, id, workId };
+    const change = {
+      key: "description",
+      before: p.description,
+      after: id,
+      selected: true,
+    };
+    applyMetadata(p, [change], candidate, p["metadata-field-sources"]);
+  };
+  apply("work", "OL1W");
+  assert.equal(p["openlibrary-edition-id"], "OL1M");
+  apply("work", "OL2W");
+  assert.equal(p["openlibrary-work-id"], "OL2W");
+  assert.equal(p["openlibrary-edition-id"], undefined);
+  apply("edition", "OL2M", "OL2W");
+  apply("edition", "OL2M");
+  assert.equal(p["openlibrary-work-id"], "OL2W");
+  apply("edition", "OL3M");
+  assert.equal(p["openlibrary-work-id"], undefined);
+  assert.equal(p["openlibrary-edition-id"], "OL3M");
+  assert.equal(p["litres-edition-id"], "100");
+});
 test("Written year retains raw source date in provenance without inventing a day", () => {
   const p: Record<string, unknown> = {};
   applyMetadata(p, previewMetadata(p, ru), ru, undefined);

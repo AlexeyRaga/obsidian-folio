@@ -60,7 +60,7 @@ function fixture(properties: Record<string, unknown>[] = [{}]) {
         candidate,
         snapshot["metadata-field-sources"],
       );
-      return book.path;
+      return { path: book.path };
     },
   };
   const modal: any = new BatchCoversModal(

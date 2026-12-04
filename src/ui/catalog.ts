@@ -574,7 +574,7 @@ export class CatalogModal extends Modal {
           const disabled = controls.map((e) => e.disabled);
           controls.forEach((e) => (e.disabled = true));
           try {
-            await this.repository.apply(
+            const result = await this.repository.apply(
               c,
               changes,
               this.snapshot,
@@ -583,9 +583,11 @@ export class CatalogModal extends Modal {
             );
             if (this.alive) {
               new Notice(
-                this.existing
-                  ? "Folio: selected changes saved."
-                  : "Folio: book added.",
+                result.filenameUpdateFailed
+                  ? "Folio: selected changes saved. Could not update the managed filename."
+                  : this.existing
+                    ? "Folio: selected changes saved."
+                    : "Folio: book added.",
               );
               this.close();
             }

@@ -3248,6 +3248,7 @@ scroll-snap-align: none;
 .folio-notes-toolbar .folio-notes-retry { order:1; }
 .folio-notes-status { color:var(--text-error); font-size:var(--font-ui-small); margin-bottom:10px; }
 .folio-notes-status.is-error { color:var(--text-error); }
+.folio-notes-status .folio-notes-discard { margin-top:8px; }
 .folio-my-notes [hidden] { display:none; }
 
 .folio-notes-editor { border:1px solid var(--background-modifier-border); border-radius:var(--radius-m); background:var(--background-primary); color:var(--text-normal); overflow:hidden; }

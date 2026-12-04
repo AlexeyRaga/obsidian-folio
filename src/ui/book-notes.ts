@@ -15,6 +15,8 @@ export class InlineBookNotes extends Component {
   private revision = 0;
   private preview?: Component;
   private status?: HTMLElement;
+  private message?: HTMLElement;
+  private discard?: HTMLButtonElement;
   private retry?: HTMLButtonElement;
   private editor?: NotesEditor;
   private unsubscribe?: () => void;
@@ -52,9 +54,20 @@ export class InlineBookNotes extends Component {
     if (session) {
       this.status = this.container.createDiv({
         cls: "folio-notes-status is-error",
-        attr: { role: "alert" },
       });
       this.status.hidden = true;
+      this.message = this.status.createDiv({ attr: { role: "alert" } });
+      this.discard = this.status.createEl("button", {
+        cls: "folio-btn folio-notes-discard",
+        text: "Discard draft and reload note",
+        attr: { type: "button" },
+      });
+      this.discard.onclick = () => {
+        if (!session.bodyConflict || this.drafts.get(this.file) !== session)
+          return;
+        this.drafts.delete(this.file);
+        this.refresh();
+      };
       const done = toolbar.createEl("button", {
         cls: "clickable-icon folio-notes-action folio-notes-done",
         attr: { type: "button", "aria-label": "Finish editing notes" },
@@ -134,11 +147,10 @@ export class InlineBookNotes extends Component {
   }
   private updateStatus(session: BookNoteSession): void {
     if (!this.alive) return;
-    if (this.status) {
-      this.status.hidden = !session.error;
-      if (this.status.textContent !== (session.error ?? ""))
-        this.status.setText(session.error ?? "");
-    }
+    if (this.status) this.status.hidden = !session.error;
+    if (this.message?.textContent !== (session.error ?? ""))
+      this.message?.setText(session.error ?? "");
+    if (this.discard) this.discard.hidden = !session.bodyConflict;
     if (this.retry) this.retry.hidden = !session.error;
     this.editor?.sync();
   }
