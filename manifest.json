@@ -1,7 +1,7 @@
 {
   "id": "jacket",
   "name": "Jacket",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "minAppVersion": "1.7.2",
   "description": "A book library with explicit reading status, ratings and ordinary Markdown notes.",
   "author": "Jacket contributors; based on Reel by Virus7976",
