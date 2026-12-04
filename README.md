@@ -2,7 +2,13 @@
 
 An independent Obsidian book-library plugin adapted from Reel 0.9.69. It uses Reel’s sidebar, compact toolbar, cover/dense/list modes and detail composition. It provides a cover grid, book details, explicit reading status, half-star ratings, liked/filter/sort controls and visible Open note navigation. Ordinary Markdown frontmatter is authoritative.
 
-Open Library and Litres search, Add book and Update metadata work with previews and local cover storage. My notes renders the book note body; Annotations displays an existing linked annotation note. Native reMarkable Cloud catalog, progress and annotation synchronization are implemented; see the documented format limits. See [progress and verification](docs/PROGRESS.md) for the exact baseline, scope, checks and remaining gaps.
+Open Library and Litres search, Add book and Update metadata work with previews and local cover storage. My notes renders the book note body and supports inline Markdown editing with
+autosave in a themed CodeMirror 6 Markdown source editor. Choose Edit to write and
+Done to return to preview. Full Obsidian Live Preview and editor-extension parity
+are not included. Status, rating and
+other property changes remain independent; conflicting external text edits keep
+the draft visible for review. Unsaved drafts are session-only. Annotations
+displays an existing linked annotation note. Native reMarkable Cloud catalog, progress and annotation synchronization are implemented; see the documented format limits. See [progress and verification](docs/PROGRESS.md) for the exact baseline, scope, checks and remaining gaps.
 
 <img width="1152" height="891" alt="image" src="https://github.com/user-attachments/assets/40bd13e5-cc86-46ab-88a0-ce4cb11d4502" />
 

@@ -31,6 +31,9 @@ import { measure, stampWidth } from "../util/panewidth";
 import { BookFilters } from "./filters";
 import { renderStars } from "./stars";
 import { FOLIO_ICON } from "./icon";
+import { BookNoteSession } from "../notes/session";
+import { InlineBookNotes } from "./book-notes";
+import { inlineNotesEditor } from "./notes-editor";
 
 export const FOLIO_VIEW = "folio-library";
 
@@ -43,6 +46,7 @@ export interface LibraryHost {
     librarySortFlip: boolean;
     libraryGroupSeries?: boolean;
   };
+  noteDrafts?: Map<TFile, BookNoteSession>;
   books(): Book[];
   readerConnected?(): boolean;
   update(path: string, patch: UserPatch): Promise<void>;
@@ -88,6 +92,7 @@ export class FolioView extends ItemView {
   private librarySearch?: HTMLInputElement;
   private detailTab: "notes" | "annotations" = "notes";
   private markdown?: Component;
+  private noteDrafts = new Map<TFile, BookNoteSession>();
   private disposeMarkdown(): void {
     this.markdown?.unload();
     this.markdown = undefined;
@@ -107,6 +112,7 @@ export class FolioView extends ItemView {
     private plugin: LibraryHost,
   ) {
     super(leaf);
+    this.noteDrafts = plugin.noteDrafts ?? this.noteDrafts;
     this.layout = plugin.settings.libraryLayout;
     this.query.sort = plugin.settings.librarySort;
     this.sortFlip = plugin.settings.librarySortFlip;
@@ -154,11 +160,14 @@ export class FolioView extends ItemView {
   refresh(): void {
     if (this.selected) {
       const top = this.scroller?.scrollTop || 0;
+      const editor = inlineNotesEditor(this.contentEl);
+      const editorFocused = editor?.hasFocus ?? false;
       const active = this.contentEl.contains(document.activeElement)
         ? document.activeElement?.getAttribute("aria-label")
         : undefined;
       this.render();
       if (this.scroller) this.scroller.scrollTop = top;
+      if (editorFocused) inlineNotesEditor(this.contentEl)?.focus();
       if (active)
         for (const button of this.contentEl.querySelectorAll<HTMLElement>(
           "[aria-label]",
@@ -1247,10 +1256,13 @@ export class FolioView extends ItemView {
       });
     }
     const facets = main.createDiv({ cls: "folio-facets" });
-    const tabs = facets.createDiv({
+    const header = facets.createDiv({ cls: "folio-notes-header" });
+    const tabs = header.createDiv({
       cls: "folio-facet-tabs",
       attr: { role: "tablist", "aria-label": "Book content" },
     });
+    const noteActions = header.createDiv({ cls: "folio-notes-toolbar" });
+    noteActions.hidden = this.detailTab !== "notes";
     const panes = facets.createDiv({ cls: "folio-facet-body" });
     const notes = panes.createDiv({ cls: "folio-my-notes" });
 
@@ -1320,6 +1332,7 @@ export class FolioView extends ItemView {
       tab.toggleClass("is-active", this.detailTab === key);
       tab.onclick = () => {
         this.detailTab = key;
+        noteActions.hidden = key !== "notes";
         for (let j = 0; j < panels.length; j++) {
           panels[j].hidden = j !== i;
           const button = tabs.children[j] as HTMLElement;
@@ -1338,33 +1351,19 @@ export class FolioView extends ItemView {
     });
     const file = this.app.vault.getAbstractFileByPath(b.path);
     if (file instanceof TFile)
-      void this.app.vault
-        .cachedRead(file)
-        .then(async (content) => {
-          if (this.markdown !== component) return;
-          const body = content
-            .slice(getFrontMatterInfo(content).contentStart)
-            .trim();
-          if (!body) {
-            personal.createEl("p", {
-              cls: "folio-dim",
-              text: "No personal notes yet. Use Open note to write your thoughts.",
-            });
-            return;
-          }
-          await MarkdownRenderer.render(
-            this.app,
-            body,
-            personal,
-            b.path,
-            component,
-          );
-        })
-        .catch(() => {
-          if (this.markdown === component)
-            personal.setText(
-              "Could not load personal notes. Use Open note to try again.",
-            );
-        });
+      component.addChild(
+        new InlineBookNotes(
+          this.app,
+          personal,
+          file,
+          this.noteDrafts,
+          () => {
+            this.refresh();
+            inlineNotesEditor(this.contentEl)?.focus();
+          },
+          noteActions,
+        ),
+      );
+    else personal.setText("Book note not found.");
   }
 }

@@ -53,3 +53,11 @@ Movie/TV integrations, episode tracking, Trakt, Mastodon, AI recommendations, ne
 ## Reader presence filtering — owner clarification (2026-12-03)
 
 Use the last saved presence boolean for badges and Reader filters; an overall sync/annotation failure or a stale marker does not hide a previous known result. On reader includes saved true. Not on reader includes saved false and library books without a reader UUID/presence link. Linked books without any presence snapshot remain unknown. Ordinary sync updates known presence/absence from catalog evidence and preserves the previous value on incomplete evidence; keep UUID/progress/annotation links after removal. No title-based identity inference or additional presence network requests. Reader filters compose with other library filters, expose a removable active chip and reset via Clear filters.
+
+## Inline personal notes
+
+My notes supports Edit inside the detail view, automatic body saving and Done to return to Markdown preview. There is no manual Save requirement. Rating/status/liked/metadata/source property writes preserve the text; body writes preserve all latest properties. External body edits cause a visible conflict without overwriting the external text or discarding the local draft. Keep explicit Open note navigation. Draft editing state survives ordinary redraw/navigation within the plugin session; unsaved conflicts are not claimed durable across restart.
+
+Inline notes use a themed CodeMirror 6 source editor with Markdown support and undo/redo. Do not describe it as the full native Obsidian Live Preview editor or imply automatic support for vault-link completion, image paste or all editor extensions. Keep font/colors integrated with Obsidian theme variables.
+
+Normal note autosave is silent: do not show Saved/Unsaved/Saving labels. Keep Done fixed at the toolbar's right edge. Only errors/conflicts show a separate message and Retry; these must not move or resize Done.

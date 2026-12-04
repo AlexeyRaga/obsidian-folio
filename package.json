@@ -1,12 +1,12 @@
 {
   "name": "obsidian-folio",
-  "version": "0.8.27",
+  "version": "0.8.30",
   "private": true,
   "license": "MIT",
   "scripts": {
     "build": "python3 scripts/adapt-styles.py && tsc --noEmit && node esbuild.config.mjs production",
     "typecheck": "tsc --noEmit",
-    "test": "npm run test:library && npm run test:metadata && npm run test:upstream-ui && npm run test:remarkable && npm run test:annotations && npm run test:parser && npm run test:schedule && npm run test:status && npm run test:batch-covers && npm run test:batch-cover-events && npm run test:naming && npm run test:local-cover && npm run test:metadata-repository && npm run test:sync-integration && npm run test:series-editor && npm run test:series-catalog",
+    "test": "npm run test:library && npm run test:metadata && npm run test:upstream-ui && npm run test:remarkable && npm run test:annotations && npm run test:parser && npm run test:schedule && npm run test:status && npm run test:batch-covers && npm run test:batch-cover-events && npm run test:naming && npm run test:local-cover && npm run test:metadata-repository && npm run test:sync-integration && npm run test:series-editor && npm run test:series-catalog && npm run test:book-notes",
     "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\" \"scripts/*.mjs\"",
     "test:obsidian": "node scripts/verify-obsidian.mjs",
     "prepare:test-vault": "npm run build && node scripts/prepare-test-vault.mjs",
@@ -28,9 +28,14 @@
     "test:metadata-repository": "esbuild tests/metadata-repository.test.ts --bundle --platform=node --alias:obsidian=./tests/local-cover-stub.ts --outfile=/tmp/folio-metadata-repository-test.cjs && node /tmp/folio-metadata-repository-test.cjs",
     "test:sync-integration": "esbuild tests/sync-integration.test.ts --bundle --platform=node --alias:obsidian=./tests/integration-obsidian-stub.ts --outfile=/tmp/folio-sync-integration-test.cjs && node /tmp/folio-sync-integration-test.cjs",
     "test:series-editor": "esbuild tests/series-editor.test.ts --bundle --platform=node --alias:obsidian=./tests/local-cover-stub.ts --outfile=/tmp/folio-series-editor-test.cjs && node /tmp/folio-series-editor-test.cjs",
-    "test:series-catalog": "esbuild tests/series-catalog.test.ts --bundle --platform=node --alias:obsidian=./tests/obsidian-catalog-stub.ts --outfile=/tmp/folio-series-catalog-test.cjs && node /tmp/folio-series-catalog-test.cjs"
+    "test:series-catalog": "esbuild tests/series-catalog.test.ts --bundle --platform=node --alias:obsidian=./tests/obsidian-catalog-stub.ts --outfile=/tmp/folio-series-catalog-test.cjs && node /tmp/folio-series-catalog-test.cjs",
+    "test:book-notes": "esbuild tests/book-notes.test.ts --bundle --platform=node --alias:obsidian=./tests/annotation-obsidian-stub.ts --outfile=/tmp/folio-book-notes-test.cjs && node /tmp/folio-book-notes-test.cjs"
   },
   "devDependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/language": "^6.13.1",
+    "@lezer/highlight": "^1.2.5",
     "@types/node": "^20.11.30",
     "esbuild": "0.20.2",
     "obsidian": "1.8.7",

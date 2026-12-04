@@ -8,6 +8,7 @@ import {
   normalizePath,
 } from "obsidian";
 import { applyUserPatch, Book, readBook, UserPatch } from "./books";
+import { BookNoteSession } from "./notes/session";
 import { Candidate } from "./metadata/catalog";
 import { SeriesEdit } from "./metadata/series-editor";
 import { SeriesBrowser } from "./ui/series-browser";
@@ -141,6 +142,7 @@ export default class FolioPlugin extends Plugin {
   catalog = new CatalogClient();
   metadata!: MetadataRepository;
   remarkable!: RemarkableIntegration;
+  readonly noteDrafts = new Map<TFile, BookNoteSession>();
   readerSyncHealthy(): boolean {
     return this.settings.remarkable.retryPending !== true;
   }
