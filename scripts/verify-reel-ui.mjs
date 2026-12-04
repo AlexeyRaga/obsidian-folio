@@ -8,7 +8,10 @@ const cli = (...args) =>
     timeout: 15000,
     maxBuffer: 8 * 1024 * 1024,
   }).trim();
-assert.equal(cli("vault", "info=path"), "/tmp/Folio-Test-Vault");
+assert.equal(
+  cli("vault", "info=path").replace(/^\/private\/tmp\//, "/tmp/"),
+  "/tmp/Folio-Test-Vault",
+);
 const evaluate = (code) => {
   const out = cli(
     "eval",
@@ -230,7 +233,12 @@ check(
   "Narrow library search filters books",
 );
 click("Clear search");
-check(evaluate('const controls=[...document.querySelector(".folio-filterbar").children];const r=controls.map(e=>e.getBoundingClientRect());return Math.max(...r.map(x=>x.y+x.height/2))-Math.min(...r.map(x=>x.y+x.height/2))<0.5&&r.every(x=>Math.abs(x.height-44)<0.5);'),'Mobile toolbar retains a common center and 44 px targets');
+check(
+  evaluate(
+    'const controls=[...document.querySelector(".folio-filterbar").children];const r=controls.map(e=>e.getBoundingClientRect());return Math.max(...r.map(x=>x.y+x.height/2))-Math.min(...r.map(x=>x.y+x.height/2))<0.5&&r.every(x=>Math.abs(x.height-44)<0.5);',
+  ),
+  "Mobile toolbar retains a common center and 44 px targets",
+);
 await screenshot("mobile-gallery");
 evaluate(
   '[...document.querySelectorAll(".folio-cell")].find(e=>e.textContent.includes("Dune")).click();return true;',

@@ -1,7 +1,7 @@
 /** Synthetic in-memory native UI acceptance; requires the isolated Folio-Test-Vault. */
 import { execFileSync } from "node:child_process";
 const code = `
-if(app.vault.adapter.getBasePath()!=="/tmp/Folio-Test-Vault")throw Error("Wrong vault");
+if(!["/tmp/Folio-Test-Vault","/private/tmp/Folio-Test-Vault"].includes(app.vault.adapter.getBasePath()))throw Error("Wrong vault");
 const p=app.plugins.plugins.folio;
 if(p.remarkable.running||p.coverBatch?.busy||p.dialogs.size||p.localCoverDialogs.size)throw Error("Busy");
 const v=app.workspace.getLeavesOfType('folio-library')[0].view;

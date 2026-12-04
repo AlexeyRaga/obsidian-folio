@@ -1,9 +1,9 @@
 /** Optional native test against the isolated vault; save adapter is in-memory only. */
 import { execFileSync } from "node:child_process";
 const code = `
-if(app.vault.adapter.getBasePath()!=="/tmp/Folio-Test-Vault")throw Error('Wrong vault');
+if(!["/tmp/Folio-Test-Vault","/private/tmp/Folio-Test-Vault"].includes(app.vault.adapter.getBasePath()))throw Error('Wrong vault');
 const p=app.plugins.plugins.folio;if(p.remarkable.running||p.coverBatch?.busy||p.localCoverDialogs.size||p.seriesDialogs.size)throw Error('Busy');
-const v=app.workspace.getLeavesOfType('folio-library')[0].view;
+await p.open();const v=app.workspace.getLeavesOfType('folio-library')[0].view;
 const previous=v.selected;const oldScroll=v.scroller?.scrollTop??0;const catalogCount=p.dialogs.size;const results=[];const check=(c,n)=>{if(!c)throw Error(n);results.push(n);};let saved;
 try{
  v.selected=p.books()[0].path;v.render();

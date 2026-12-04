@@ -1,7 +1,7 @@
 /** Native acceptance harness: isolated synthetic vault only, no network or note writes. */
 import { execFileSync } from "node:child_process";
 const code = `
-if(app.vault.adapter.getBasePath()!=="/tmp/Folio-Test-Vault")throw Error('Wrong vault');
+if(!["/tmp/Folio-Test-Vault","/private/tmp/Folio-Test-Vault"].includes(app.vault.adapter.getBasePath()))throw Error('Wrong vault');
 const p=app.plugins.plugins.folio;
 if(p.remarkable.running||p.dialogs.size||p.seriesBrowsers.size)throw Error('Busy');
 const original={books:p.books,seriesBooks:p.catalog.seriesBooks,catalogDialog:p.catalogDialog};

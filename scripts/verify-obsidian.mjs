@@ -9,7 +9,7 @@ const cli = (...args) =>
     timeout: 15000,
   }).trim();
 assert.equal(
-  cli("vault", "info=path"),
+  cli("vault", "info=path").replace(/^\/private\/tmp\//, "/tmp/"),
   vault,
   "Refuse to run against any other vault",
 );

@@ -9,7 +9,10 @@ const cli = (...args) =>
     timeout: 20000,
     maxBuffer: 8 * 1024 * 1024,
   }).trim();
-assert.equal(cli("vault", "info=path"), "/tmp/Folio-Test-Vault");
+assert.equal(
+  cli("vault", "info=path").replace(/^\/private\/tmp\//, "/tmp/"),
+  "/tmp/Folio-Test-Vault",
+);
 const evaluate = (code) => {
   const out = cli("eval", `code=JSON.stringify(await(async()=>{${code}})())`);
   assert.ok(out.startsWith("=> "), out);
@@ -104,16 +107,14 @@ cli("command", "id=folio:open-library");
 await new Promise((r) => setTimeout(r, 350));
 check(
   evaluate(
-    `const cell=[...document.querySelectorAll('.folio-cell')].find(e=>e.textContent.includes('Annotation preview'));const bar=cell.querySelector('[role=progressbar]');const good=bar?.getAttribute('aria-valuenow')==='100'&&cell.textContent.includes('Finished')&&cell.textContent.includes('Position · 100%');cell.click();return good;`,
+    `const cell=[...document.querySelectorAll('.folio-cell')].find(e=>e.textContent.includes('Annotation preview'));const bar=cell.querySelector('[role=progressbar]');const good=!bar&&!cell.querySelector('.folio-cell-position')&&cell.querySelector('.folio-cell-status-icon')?.getAttribute('aria-label')==='Finished';cell.click();return good;`,
   ),
-  "Gallery shows device progress in Reel bar while retaining Finished status",
+  "Finished gallery card has a status icon and hides device progress",
 );
 await new Promise((r) => setTimeout(r, 350));
 check(
-  evaluate(
-    `return document.querySelector('.folio-reading-position')?.textContent.includes('page 2 of 2')&&document.querySelector('.folio-reading-position [role=progressbar]')?.getAttribute('aria-valuenow')==='100';`,
-  ),
-  "Detail shows exact source page/count and independent percentage",
+  evaluate(`return !document.querySelector('.folio-reading-position');`),
+  "Finished detail hides position without changing its saved snapshot",
 );
 evaluate(
   `[...document.querySelectorAll('.folio-facet-tab')].find(e=>e.textContent==='Annotations').click();return true;`,

@@ -482,6 +482,12 @@ async function main() {
   let writes = 0;
   const app = {
     vault: {
+      read: async (file: { path: string }) => {
+        const note = files.get(file.path)!;
+        return `---\n${Object.entries(note.props)
+          .map(([k, v]) => `${k}: ${JSON.stringify(v)}`)
+          .join("\n")}\n---\n${note.body}`;
+      },
       getMarkdownFiles: () => [...files.values()],
       getAbstractFileByPath: (p: string) =>
         files.get(p) || (p === "Books" || p === "Books/Library" ? {} : null),

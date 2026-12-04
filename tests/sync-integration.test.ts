@@ -34,6 +34,8 @@ function fixture() {
     card: false,
     annotations: false,
     root: false,
+    cacheUnavailable: false,
+    readFailure: false,
   };
   const saved: SourceSettings[] = [];
   const app = {
@@ -58,12 +60,16 @@ function fixture() {
         return file;
       },
       read: async (file: TFile) => {
+        if (faults.readFailure) throw new Error("Synthetic read failure");
         const n = notes.get(file.path)!;
         return `---\n${stringifyYaml(n.p)}---\n${n.body}`;
       },
     },
     metadataCache: {
-      getFileCache: (file: TFile) => ({ frontmatter: notes.get(file.path)!.p }),
+      getFileCache: (file: TFile) =>
+        faults.cacheUnavailable
+          ? undefined
+          : { frontmatter: notes.get(file.path)!.p },
     },
     fileManager: {
       processFrontMatter: async (
@@ -283,6 +289,89 @@ async function main() {
       f.faults.catalog = true;
       await f.integration.refresh(true);
       assert.equal(Notice.messages.length, 1);
+    } finally {
+      f.integration.dispose();
+    }
+  });
+  await test("Repeated source sync cannot duplicate cards while Obsidian metadata cache is unpublished", async () => {
+    const f = fixture();
+    try {
+      f.faults.cacheUnavailable = true;
+      assert.equal(await f.integration.refresh(), true);
+      assert.equal(f.notes.size, 1);
+      const original = [...f.notes.values()][0];
+      original.body = "Manual text [[link]]\n";
+      original.p.rating = 4.5;
+      original.p.status = "Paused";
+      assert.equal(await f.integration.refresh(), true);
+      assert.equal(
+        f.notes.size,
+        1,
+        "Source UUID must be resolved from authoritative note properties",
+      );
+      assert.equal(original.body, "Manual text [[link]]\n");
+      assert.equal(original.p.rating, 4.5);
+      assert.equal(original.p.status, "Paused");
+    } finally {
+      f.integration.dispose();
+    }
+  });
+  await test("Unreadable local identity aborts source apply before creating or rewriting any card", async () => {
+    const f = fixture();
+    try {
+      await f.integration.refresh();
+      const before = JSON.stringify(
+        [...f.notes.values()].map((n) => ({
+          path: n.file.path,
+          p: n.p,
+          body: n.body,
+        })),
+      );
+      f.faults.readFailure = true;
+      assert.equal(await f.integration.refresh(), false);
+      assert.equal(f.settings.retryPending, true);
+      assert.equal(
+        JSON.stringify(
+          [...f.notes.values()].map((n) => ({
+            path: n.file.path,
+            p: n.p,
+            body: n.body,
+          })),
+        ),
+        before,
+      );
+      f.faults.readFailure = false;
+      assert.equal(await f.integration.refresh(), true);
+      assert.equal(f.notes.size, 1);
+    } finally {
+      f.integration.dispose();
+    }
+  });
+  await test("Unpublished duplicate source identities are conflicts, not a third card", async () => {
+    const f = fixture();
+    try {
+      await f.integration.refresh();
+      const original = [...f.notes.values()][0];
+      const path = "Books/Library/Conflicting copy.md";
+      f.notes.set(path, {
+        file: Object.assign(new TFile(), { path }),
+        p: structuredClone(original.p),
+        body: "Manual duplicate",
+      });
+      const before = JSON.stringify(
+        [...f.notes.values()].map((n) => ({ p: n.p, body: n.body })),
+      );
+      f.faults.cacheUnavailable = true;
+      Notice.messages.length = 0;
+      assert.equal(await f.integration.refresh(true), true);
+      assert.equal(f.notes.size, 2);
+      assert.equal(
+        JSON.stringify(
+          [...f.notes.values()].map((n) => ({ p: n.p, body: n.body })),
+        ),
+        before,
+      );
+      assert.match(Notice.messages.at(-1)!, /1 conflicts/);
     } finally {
       f.integration.dispose();
     }

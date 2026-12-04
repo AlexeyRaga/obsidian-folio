@@ -6,7 +6,7 @@ Open Library and Litres search, Add book and Update metadata work with previews 
 
 ## Install
 
-Folio 0.8.4 is the first public release. Download **folio-0.8.4.zip** from
+Download the latest **folio-<version>.zip** from
 [GitHub Releases](https://github.com/AlexeyRaga/obsidian-folio/releases/latest),
 extract it, and copy the `folio` directory into `<your vault>/.obsidian/plugins/`.
 The plugin files must be directly inside `.obsidian/plugins/folio/`.
@@ -37,6 +37,8 @@ Desktop has been exercised; physical iOS/Android behavior has not been verified.
 Catalog searches send the search terms to Litres/Open Library; enrichment and
 cover retrieval contact those providers and their image hosts. reMarkable sync
 contacts reMarkable Cloud and keeps its device token in Obsidian SecretStorage.
+The local library and public catalog search do not require an account. Optional
+reMarkable synchronization requires a reMarkable account and device registration.
 Folio does not download EPUB/PDF book files. Imported annotations stay in the
 vault; no OCR service is used. No other book plugin is required.
 
@@ -46,8 +48,9 @@ metadata proposals are kept only for the current plugin session.
 
 The reMarkable protocol is reverse engineered. Uncommon annotation formats or
 ambiguous erasures can be rejected while preserving existing local annotations.
-Removing a source document does not delete its local note; full source absence
-reconciliation is not implemented. Automated migration/rollback from other book
+Removing a source document updates its saved reader presence without deleting
+its local note, source UUID, progress or annotation links. Reader filters use the
+last known presence; failed refreshes keep the previous value. Automated migration/rollback from other book
 plugins is not included. Device positions do not create reading-history dates.
 
 ## Development
@@ -62,7 +65,7 @@ npm run build
 npm run package
 ```
 
-Installable development artifact: `dist/folio-0.8.12.zip`. MIT attribution is included. Develop and verify with synthetic cards in a separate test vault.
+Installable development artifact: `dist/folio-<version>.zip`. MIT attribution is included. Develop and verify with synthetic cards in a separate test vault.
 
 ## Isolated verification
 

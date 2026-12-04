@@ -7,7 +7,10 @@ const cli = (...args) =>
     encoding: "utf8",
     timeout: 20000,
   }).trim();
-assert.equal(cli("vault", "info=path"), "/tmp/Folio-Test-Vault");
+assert.equal(
+  cli("vault", "info=path").replace(/^\/private\/tmp\//, "/tmp/"),
+  "/tmp/Folio-Test-Vault",
+);
 const evaluate = (code) => {
   const out = cli(
     "eval",
@@ -17,6 +20,9 @@ const evaluate = (code) => {
   return JSON.parse(out.slice(3));
 };
 cli("plugin:reload", "id=folio");
+evaluate(
+  `app.plugins.plugins.folio.settings.libraryFolder="Books/Library";return true;`,
+);
 const path = "Books/Library/The Glass Orchard.md";
 const before = await readFile("/tmp/Folio-Test-Vault/" + path, "utf8");
 const candidate = {

@@ -1,4 +1,10 @@
-import { App, normalizePath, TFile } from "obsidian";
+import {
+  App,
+  normalizePath,
+  TFile,
+  getFrontMatterInfo,
+  parseYaml,
+} from "obsidian";
 import { Properties } from "../books";
 import { bookPath } from "../book-names";
 import { Catalog } from "./cloud";
@@ -37,10 +43,28 @@ export class SourceRepository {
       )
         throw new Error("Invalid book notes folder.");
       const indexed = new Map<string, TFile[]>();
+      const snapshots = new Map<TFile, Properties>();
       for (const file of this.app.vault
         .getMarkdownFiles()
         .filter((f) => f.path.startsWith(folder + "/"))) {
-        const p = this.app.metadataCache.getFileCache(file)?.frontmatter;
+        // Cache publication is asynchronous: it must never decide source identity.
+        // Finish all reads before writes; an unreadable note could hold any UUID.
+        if (!this.active()) throw new Error("reMarkable refresh cancelled.");
+        let p: Properties;
+        try {
+          const info = getFrontMatterInfo(await this.app.vault.read(file));
+          const parsed: unknown = info.exists
+            ? parseYaml(info.frontmatter)
+            : {};
+          if (parsed && (typeof parsed !== "object" || Array.isArray(parsed)))
+            throw new Error();
+          p = (parsed ?? {}) as Properties;
+        } catch {
+          throw new Error(
+            "A library note could not be read or has invalid frontmatter. No source notes were changed. Fix the note and retry.",
+          );
+        }
+        snapshots.set(file, p);
         if (p?.type === "book" && typeof p["remarkable-uuid"] === "string") {
           const id = p["remarkable-uuid"];
           indexed.set(id, [...(indexed.get(id) || []), file]);
@@ -63,9 +87,7 @@ export class SourceRepository {
         const values = sourceProperties(book);
         try {
           if (matches.length) {
-            const current = this.app.metadataCache.getFileCache(
-              matches[0],
-            )?.frontmatter;
+            const current = snapshots.get(matches[0]);
             const desired = {
               ...values,
               ...readingStatusPatch(current || {}, book.position),
@@ -174,9 +196,7 @@ export class SourceRepository {
                 "remarkable-present": present,
                 "remarkable-presence-stale": false,
               };
-        const current = this.app.metadataCache.getFileCache(
-          matches[0],
-        )?.frontmatter;
+        const current = snapshots.get(matches[0]);
         if (
           current &&
           Object.entries(patch).every(([k, v]) => current[k] === v)

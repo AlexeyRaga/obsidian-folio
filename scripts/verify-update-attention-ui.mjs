@@ -1,7 +1,7 @@
 /** Optional isolated native check. Requires a prepared vault with a cover image and a created update queue. */
 import { execFileSync } from "node:child_process";
 const code = `
-const p=app.plugins.plugins.folio;if(app.vault.adapter.getBasePath()!=="/tmp/Folio-Test-Vault")throw Error('Wrong vault');if(p.remarkable.running||p.coverBatch?.busy||p.dialogs.size||p.localCoverDialogs.size)throw Error('Busy');
+const p=app.plugins.plugins.folio;if(!["/tmp/Folio-Test-Vault","/private/tmp/Folio-Test-Vault"].includes(app.vault.adapter.getBasePath()))throw Error('Wrong vault');if(p.remarkable.running||p.coverBatch?.busy||p.dialogs.size||p.localCoverDialogs.size)throw Error('Busy');
 const image=app.vault.getFiles().find(f=>/\\.(png|jpg|webp)$/i.test(f.path)&&f.stat.size>0);if(!image)throw Error('Image fixture unavailable');
 const books=[0,1].map(i=>({path:'Synthetic/attention-'+i+'.md',title:'Synthetic attention '+i,author:['Synthetic Author'],genre:[],lists:[],liked:false,properties:{type:'book',title:'Synthetic attention '+i,author:['Synthetic Author'],published:'2020',description:'Complete',cover:image.path,'litres-edition-id':String(i+1),'metadata-url':'https://www.litres.ru/book/example/book-'+(i+1)+'/',...(i?{series:'Cycle A','position-in-series':4}:{})}}));
 const results=[];const check=(c,n)=>{if(!c)throw Error(n);results.push(n);};let calls=0,writes=0,reviewCandidate;

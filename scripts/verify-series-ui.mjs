@@ -7,7 +7,10 @@ const cli = (...args) =>
     encoding: "utf8",
     timeout: 15000,
   }).trim();
-assert.equal(cli("vault", "info=path"), "/tmp/Folio-Test-Vault");
+assert.equal(
+  cli("vault", "info=path").replace(/^\/private\/tmp\//, "/tmp/"),
+  "/tmp/Folio-Test-Vault",
+);
 const evaluate = (code) => {
   const output = cli(
     "eval",
