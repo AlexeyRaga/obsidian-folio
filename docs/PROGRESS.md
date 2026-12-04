@@ -640,3 +640,7 @@ Production typecheck/build/package and git diff --check passed. Ten native isola
 Moved Edit/Done/Retry into a dedicated action group beside My notes / Annotations, outside the tablist. Actions hide on Annotations; the body no longer reserves a separate toolbar row. Retained silent autosave and fixed Done geometry. Verified build/typecheck and 11 native isolated-vault inline-note checks, including header alignment and tab visibility. Updated installed 0.8.30 using the guarded installer, preserving settings/view state. Native editor embedding remains deferred by owner; standalone CodeMirror remains in use.
 
 Notes header follow-up: replaced text Edit/Done buttons with Obsidian clickable-icon pencil/check controls, retaining accessible labels and theme hover styling. Build/typecheck, diff check and all 11 native inline-note acceptance checks passed; installed with guarded settings/view preservation.
+
+### 2026-12-04 — Public README refresh
+
+Fetched origin and rebased main (already current). Rewrote README around features, installation, first steps, concise compatibility/privacy limits and development links. Retained the owner's gallery screenshot. Removed historical implementation narrative and duplicated workflow/schema details; linked the maintained documentation instead. Updated pencil/checkmark notes instructions. Verified local links and git diff --check. No runtime changes.
