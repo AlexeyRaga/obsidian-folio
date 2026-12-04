@@ -4,6 +4,9 @@ An independent Obsidian book-library plugin adapted from Reel 0.9.69. It uses Re
 
 Open Library and Litres search, Add book and Update metadata work with previews and local cover storage. My notes renders the book note body; Annotations displays an existing linked annotation note. Native reMarkable Cloud catalog, progress and annotation synchronization are implemented; see the documented format limits. See [progress and verification](docs/PROGRESS.md) for the exact baseline, scope, checks and remaining gaps.
 
+<img width="1152" height="891" alt="image" src="https://github.com/user-attachments/assets/40bd13e5-cc86-46ab-88a0-ce4cb11d4502" />
+
+
 ## Install
 
 Download the latest **folio-<version>.zip** from
