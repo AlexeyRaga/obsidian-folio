@@ -17,7 +17,7 @@ class VaultImages extends FuzzySuggestModal<TFile> {
   ) {
     super(app);
     this.setPlaceholder("Choose a JPG, PNG or WebP image");
-    this.modalEl.addClass("folio-vault-image-picker");
+    this.modalEl.addClass("jacket-vault-image-picker");
   }
   getItems(): TFile[] {
     return this.app.vault
@@ -33,8 +33,8 @@ class VaultImages extends FuzzySuggestModal<TFile> {
     return file.path;
   }
   renderSuggestion(result: FuzzyMatch<TFile>, el: HTMLElement): void {
-    el.addClass("folio-vault-image-row");
-    const thumb = el.createDiv({ cls: "folio-vault-image-thumb" });
+    el.addClass("jacket-vault-image-row");
+    const thumb = el.createDiv({ cls: "jacket-vault-image-thumb" });
     const image = thumb.createEl("img", {
       attr: {
         src: this.app.vault.getResourcePath(result.item),
@@ -49,14 +49,14 @@ class VaultImages extends FuzzySuggestModal<TFile> {
       thumb.setAttr("aria-label", "Preview unavailable");
       setIcon(thumb, "image-off");
     };
-    const details = el.createDiv({ cls: "folio-vault-image-info" });
+    const details = el.createDiv({ cls: "jacket-vault-image-info" });
     details.createDiv({
-      cls: "folio-vault-image-name",
+      cls: "jacket-vault-image-name",
       text: result.item.name,
     });
     super.renderSuggestion(
       result,
-      details.createDiv({ cls: "folio-vault-image-path" }),
+      details.createDiv({ cls: "jacket-vault-image-path" }),
     );
   }
   onChooseItem(file: TFile): void {
@@ -82,15 +82,15 @@ export class LocalCoverModal extends Modal {
   }
   onOpen(): void {
     this.alive = true;
-    this.modalEl.addClass("folio-modal", "folio-local-cover");
+    this.modalEl.addClass("jacket-modal", "jacket-local-cover");
     const root = this.contentEl;
     root.empty();
     root.createEl("h2", { text: "Choose local cover" });
     root.createEl("p", { text: this.book.title });
-    const actions = root.createDiv({ cls: "folio-local-cover-actions" });
+    const actions = root.createDiv({ cls: "jacket-local-cover-actions" });
     const vault = actions.createEl("button", {
       text: "Choose from vault",
-      cls: "folio-btn",
+      cls: "jacket-btn",
     });
     vault.onclick = () => {
       if (this.busy) return;
@@ -101,7 +101,7 @@ export class LocalCoverModal extends Modal {
     };
     const upload = actions.createEl("button", {
       text: "Upload image",
-      cls: "folio-btn",
+      cls: "jacket-btn",
     });
     const input = root.createEl("input", {
       attr: {
@@ -120,17 +120,17 @@ export class LocalCoverModal extends Modal {
       if (file && this.alive) void this.chooseUpload(file);
     };
     root.createEl("p", {
-      cls: "folio-hint",
+      cls: "jacket-hint",
       text: "JPG, PNG or WebP, up to 4 MB. Uploaded images stay in Books/Covers.",
     });
-    root.createDiv({ cls: "folio-local-cover-preview" });
+    root.createDiv({ cls: "jacket-local-cover-preview" });
     root.createEl("p", {
-      cls: "folio-local-cover-status",
+      cls: "jacket-local-cover-status",
       attr: { role: "status", "aria-live": "polite" },
     });
     const save = root.createEl("button", {
       text: "Save cover",
-      cls: "folio-btn mod-cta",
+      cls: "jacket-btn mod-cta",
     });
     save.disabled = true;
     save.onclick = () => void this.save();
@@ -147,7 +147,7 @@ export class LocalCoverModal extends Modal {
     this.url = undefined;
   }
   private message(text: string): void {
-    this.contentEl.querySelector(".folio-local-cover-status")!.textContent =
+    this.contentEl.querySelector(".jacket-local-cover-status")!.textContent =
       text;
   }
   private async chooseVault(file: TFile): Promise<void> {
@@ -194,7 +194,7 @@ export class LocalCoverModal extends Modal {
     this.release();
     this.contentEl.querySelector<HTMLButtonElement>(".mod-cta")!.disabled =
       true;
-    this.contentEl.querySelector(".folio-local-cover-preview")!.empty();
+    this.contentEl.querySelector(".jacket-local-cover-preview")!.empty();
     this.message("Loading image…");
   }
   private async preview(
@@ -211,7 +211,7 @@ export class LocalCoverModal extends Modal {
       }),
     );
     const image = this.contentEl
-      .querySelector<HTMLElement>(".folio-local-cover-preview")!
+      .querySelector<HTMLElement>(".jacket-local-cover-preview")!
       .createEl("img", { attr: { alt: "Selected cover preview" } });
     image.onload = () => {
       if (this.alive && revision === this.revision) {
@@ -240,7 +240,7 @@ export class LocalCoverModal extends Modal {
     try {
       await this.repository.apply(this.book, this.snapshot, this.selection);
       if (this.alive) {
-        new Notice("Folio: local cover saved.");
+        new Notice("Jacket: local cover saved.");
         this.close();
       }
     } catch (error) {

@@ -36,15 +36,15 @@ def filter_rules(css):
             inner = filter_rules(body)
             if inner: result.append(selector+' {\n'+inner+'\n}')
         elif selector == 'body':
-            # Variables inherited only by Folio's view, rather than global CSS.
+            # Variables inherited only by Jacket's view, rather than global CSS.
             result.append('.reel-view, .reel-modal {\n'+body.strip()+'\n}')
         elif not selector.startswith('@'):
             keep = []
             for item in selectors_of(selector):
                 classes = re.findall(r'\.([\w-]+)', item)
                 if any(c.startswith('reel-') for c in classes) and all(c[5:] in allowed if c.startswith('reel-') else c.startswith('is-') or c in {'mod-cta','static','mine','search-input-container','clickable-icon','svg-icon','theme-dark','theme-light'} for c in classes):
-                    # Disallow non-Folio parent selectors affecting the host UI.
+                    # Disallow non-Jacket parent selectors affecting the host UI.
                     keep.append(item.strip())
             if keep: result.append(',\n'.join(keep)+' {\n'+body.strip()+'\n}')
     return '\n'.join(result)
-Path('styles.css').write_text('/* Adapted from Reel 0.9.69. Copyright (c) 2026 Reel contributors. MIT; see LICENSE. */\n'+filter_rules(source).replace('reel-', 'folio-')+'\n'+Path('src/book-styles.css').read_text())
+Path('styles.css').write_text('/* Adapted from Reel 0.9.69. Copyright (c) 2026 Reel contributors. MIT; see LICENSE. */\n'+filter_rules(source).replace('reel-', 'jacket-')+'\n'+Path('src/book-styles.css').read_text())

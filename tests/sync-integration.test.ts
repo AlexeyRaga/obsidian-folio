@@ -39,7 +39,11 @@ function fixture() {
   };
   const saved: SourceSettings[] = [];
   const app = {
-    secretStorage: { getSecret: () => "synthetic-token", setSecret: () => {} },
+    secretStorage: {
+      getSecret: (key: string) =>
+        key === "jacket-remarkable-device-token" ? "synthetic-token" : null,
+      setSecret: () => {},
+    },
     vault: {
       getMarkdownFiles: () => [...notes.values()].map((n) => n.file),
       getAbstractFileByPath: (path: string) =>

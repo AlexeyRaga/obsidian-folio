@@ -21,7 +21,7 @@ interface Secrets {
   getSecret(id: string): string | null;
   setSecret(id: string, value: string): void;
 }
-const SECRET = "folio-remarkable-device-token";
+const SECRET = "jacket-remarkable-device-token";
 const transport: CloudTransport = async (request) => {
   const { binary, ...options } = request;
   const response = await requestUrl({ ...options, throw: false });
@@ -143,7 +143,7 @@ export class RemarkableIntegration {
     const token = this.secrets().getSecret(SECRET);
     if (!token)
       throw new Error(
-        "Connect a reMarkable device token in Folio settings first.",
+        "Connect reMarkable using a registration code in Jacket settings first.",
       );
     return new ReadOnlyCloud(
       async (request) => {
@@ -157,7 +157,7 @@ export class RemarkableIntegration {
   async refresh(background = false): Promise<boolean> {
     if (this.running || this.disposed) {
       if (!background && !this.disposed)
-        new Notice("Folio: a reMarkable refresh is already running.");
+        new Notice("Jacket: a reMarkable refresh is already running.");
       return false;
     }
     this.running = true;
@@ -174,7 +174,7 @@ export class RemarkableIntegration {
     this.annotationIssues = [];
     try {
       if (!UUID.test(this.settings.rootFolder))
-        throw new Error("Select a reMarkable source folder in Folio settings.");
+        throw new Error("Select a reMarkable source folder in Jacket settings.");
       const client = this.client(controller.signal);
       // Persist attempts separately: a restart must not turn partial failures
       // into either a six-hour delay or an immediate retry loop.
@@ -263,7 +263,7 @@ export class RemarkableIntegration {
         annotations.conflicts > 0
       )
         new Notice(
-          `Folio reMarkable: ${report.created} added, ${report.updated} updated, ${report.unchanged} unchanged, ${report.conflicts} conflicts, ${report.failed} failed. Annotations: ${annotations.updated} updated, ${annotations.unchanged} unchanged, ${annotations.empty} empty, ${annotations.conflicts} conflicts, ${annotations.failed} failed.`,
+          `Jacket reMarkable: ${report.created} added, ${report.updated} updated, ${report.unchanged} unchanged, ${report.conflicts} conflicts, ${report.failed} failed. Annotations: ${annotations.updated} updated, ${annotations.unchanged} unchanged, ${annotations.empty} empty, ${annotations.conflicts} conflicts, ${annotations.failed} failed.`,
           12000,
         );
       return !retryPending;
@@ -292,35 +292,7 @@ export class RemarkableIntegration {
     container.createEl("p", {
       text: "Import book catalog entries, reading positions and optional annotations. Book files are never downloaded. Handwriting stays local as SVG without a book background or OCR.",
     });
-    let credential = "";
     let code = "";
-    new Setting(container)
-      .setName("Device token")
-      .setDesc(
-        "Stored in Obsidian SecretStorage, outside Folio settings. Connect separately on each device. Existing plugin credentials are never copied.",
-      )
-      .addText((t) => {
-        t.inputEl.type = "password";
-        t.setPlaceholder("Paste device token").onChange(
-          (v) => (credential = v.trim()),
-        );
-      })
-      .addButton((b) =>
-        b.setButtonText("Save token").onClick(() => {
-          try {
-            new ReadOnlyCloud(this.cloudTransport, credential);
-            this.secrets().setSecret(SECRET, credential);
-            void this.sourceSettingsChanged();
-            credential = "";
-            this.displayFresh(container);
-            new Notice("reMarkable token saved.");
-          } catch (error) {
-            new Notice(
-              error instanceof Error ? error.message : "Could not save token.",
-            );
-          }
-        }),
-      );
     const instructions = container.createEl("p");
     instructions.createSpan({
       text: "For a new connection, obtain a one-time code at ",
@@ -330,7 +302,7 @@ export class RemarkableIntegration {
       href: "https://my.remarkable.com/device/browser/connect",
     });
     instructions.createSpan({
-      text: ". Later refreshes use the saved token without browser sign-in.",
+      text: ". Connect separately on each device. Jacket stores the credential in Obsidian SecretStorage for later refreshes.",
     });
     new Setting(container)
       .setName("Registration code")

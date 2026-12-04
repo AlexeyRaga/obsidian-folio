@@ -2,8 +2,8 @@
 import { execFileSync } from "node:child_process";
 const code = `
 if(!["/tmp/Folio-Test-Vault","/private/tmp/Folio-Test-Vault"].includes(app.vault.adapter.getBasePath()))throw Error('Wrong vault');
-const p=app.plugins.plugins.folio;if(p.remarkable.running||p.coverBatch?.busy||p.localCoverDialogs.size||p.seriesDialogs.size)throw Error('Busy');
-await p.open();const v=app.workspace.getLeavesOfType('folio-library')[0].view;
+const p=app.plugins.plugins.jacket;if(p.remarkable.running||p.coverBatch?.busy||p.localCoverDialogs.size||p.seriesDialogs.size)throw Error('Busy');
+await p.open();const v=app.workspace.getLeavesOfType('jacket-library')[0].view;
 const previous=v.selected;const oldScroll=v.scroller?.scrollTop??0;const catalogCount=p.dialogs.size;const results=[];const check=(c,n)=>{if(!c)throw Error(n);results.push(n);};let saved;
 try{
  v.selected=p.books()[0].path;v.render();
@@ -23,7 +23,7 @@ try{
  check(!saved&&m.contentEl.textContent.includes('Book number must'),'Invalid number does not save');
  fill('Book number 1','4');click('Add series');fill('Series name 2','Synthetic collection');
  check(m.contentEl.querySelectorAll('datalist option').length===2,'Existing-series suggestions available');
- click('Remove');check(m.contentEl.querySelectorAll('.folio-series-editor-row').length===1,'Remove series row');
+ click('Remove');check(m.contentEl.querySelectorAll('.jacket-series-editor-row').length===1,'Remove series row');
  fill('Series name 1','Synthetic collection');fill('Book number 1','');
  click('Save');await Promise.resolve();await Promise.resolve();
  check(JSON.stringify(saved)===JSON.stringify([{name:'Synthetic collection'}]),'Optional number saves clean structured list through in-memory adapter');

@@ -2,14 +2,14 @@
 
 ## Product and authority
 
-Build Folio: an independent book adaptation of Obsidian Reel with the same recognizable UI/UX, plus book metadata lookup and native reMarkable Cloud synchronization. Read `docs/PRODUCT.md`, `docs/ARCHITECTURE.md`, `docs/CURRENT_STATE.md`, `docs/ACCEPTANCE.md`, and `docs/IMPLEMENTATION_PLAN.md` before implementation. The user's later instructions take precedence. Use Russian for conversation and English for all product UI, including labels, errors, tooltips and settings.
+Build Jacket: an independent book adaptation of Obsidian Reel with the same recognizable UI/UX, plus book metadata lookup and native reMarkable Cloud synchronization. Read `docs/PRODUCT.md`, `docs/ARCHITECTURE.md`, `docs/CURRENT_STATE.md`, `docs/ACCEPTANCE.md`, and `docs/IMPLEMENTATION_PLAN.md` before implementation. The user's later instructions take precedence. Use Russian for conversation and English for all product UI, including labels, errors, tooltips and settings.
 
 ## Development boundaries
 
 - Work in this repository, outside the live vault. First verify the current directory is not the live vault or an installed plugin directory.
 - Obtain actual Reel source. Verify a baseline corresponding to installed Reel 0.9.69 where possible; inspect tags/history rather than inventing a commit. Record the actual baseline and preserve its MIT license and copyright notices.
 - Make a real source adaptation. Never modify the installed Reel or Bookshelf files; never use DOM observers, monkey patches or intercepted private methods to customize another plugin.
-- Keep a distinct plugin identity and CSS namespace so both movie Reel and Folio can coexist. No movie/series folder access or TMDB credentials are needed for book operations.
+- Keep a distinct plugin identity and CSS namespace so both movie Reel and Jacket can coexist. No movie/series folder access or TMDB credentials are needed for book operations.
 - Prefer the upstream build stack and small cohesive changes. Avoid rebuilding an unrelated UI or carrying dormant film/TV integrations into the product.
 - No subagents unless explicitly requested by the user or applicable higher-priority instructions.
 

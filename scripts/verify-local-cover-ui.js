@@ -1,5 +1,5 @@
 // Run as an async function body with the native Obsidian app. Writes use an in-memory adapter.
-const plugin = app.plugins.plugins.folio;
+const plugin = app.plugins.plugins.jacket;
 const NativeFile = app.vault.getMarkdownFiles()[0].constructor;
 const imageFile = app.vault
   .getFiles()
@@ -93,7 +93,7 @@ try {
   );
   await ready(modal);
   results.decodedPreview =
-    modal.contentEl.querySelector(".folio-local-cover-preview img")
+    modal.contentEl.querySelector(".jacket-local-cover-preview img")
       .naturalWidth > 0;
   results.enabledAfterPreview =
     !modal.contentEl.querySelector(".mod-cta").disabled;

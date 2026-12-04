@@ -30,12 +30,12 @@ import { suggestions } from "../util/suggest";
 import { measure, stampWidth } from "../util/panewidth";
 import { BookFilters } from "./filters";
 import { renderStars } from "./stars";
-import { FOLIO_ICON } from "./icon";
+import { JACKET_ICON } from "./icon";
 import { BookNoteSession } from "../notes/session";
 import { InlineBookNotes } from "./book-notes";
 import { inlineNotesEditor } from "./notes-editor";
 
-export const FOLIO_VIEW = "folio-library";
+export const JACKET_VIEW = "jacket-library";
 
 /** The view renders library state and delegates operations to its host. */
 export interface LibraryHost {
@@ -65,7 +65,7 @@ export interface LibraryHost {
   ): Promise<void>;
 }
 
-export class FolioView extends ItemView {
+export class JacketView extends ItemView {
   openBook(path: string): void {
     this.selected = path;
     this.render();
@@ -119,16 +119,16 @@ export class FolioView extends ItemView {
     this.groupSeries = plugin.settings.libraryGroupSeries === true;
   }
   getViewType(): string {
-    return FOLIO_VIEW;
+    return JACKET_VIEW;
   }
   getDisplayText(): string {
-    return "Folio";
+    return "Jacket";
   }
   getIcon(): string {
-    return FOLIO_ICON;
+    return JACKET_ICON;
   }
   async onOpen(): Promise<void> {
-    this.contentEl.addClass("folio-view");
+    this.contentEl.addClass("jacket-view");
     this.registerDomEvent(this.contentEl, "keydown", (e) => {
       if (e.key === "Escape" && this.selected) {
         e.preventDefault();
@@ -184,7 +184,7 @@ export class FolioView extends ItemView {
   }
   private fail(): void {
     new Notice(
-      "Folio: could not save or open the book note. Check that it still exists and is writable.",
+      "Jacket: could not save or open the book note. Check that it still exists and is writable.",
     );
     this.refresh();
   }
@@ -198,7 +198,7 @@ export class FolioView extends ItemView {
     primary = false,
   ): HTMLButtonElement {
     const b = el.createEl("button", {
-      cls: `folio-btn${primary ? " mod-cta" : ""}`,
+      cls: `jacket-btn${primary ? " mod-cta" : ""}`,
       text: label,
       attr: { type: "button" },
     });
@@ -228,28 +228,28 @@ export class FolioView extends ItemView {
     this.result = undefined;
     this.chrome = undefined;
     this.librarySearch = undefined;
-    const shell = root.createDiv({ cls: "folio-shell" });
+    const shell = root.createDiv({ cls: "jacket-shell" });
     this.side = shell.createEl("aside", {
-      cls: "folio-side",
+      cls: "jacket-side",
       attr: { "aria-label": "Book library navigation" },
     });
-    const main = shell.createDiv({ cls: "folio-main" });
+    const main = shell.createDiv({ cls: "jacket-main" });
     this.paintSide();
     const book = this.plugin.books().find((b) => b.path === this.selected);
     if (this.selected && !book) this.selected = undefined;
     if (book) {
       this.scroller = main.createDiv({
-        cls: "folio-view-body folio-detail-scroll",
+        cls: "jacket-view-body jacket-detail-scroll",
       });
       this.detail(this.scroller, book);
       return;
     }
-    const header = main.createDiv({ cls: "folio-view-header is-open" });
-    const mobile = header.createDiv({ cls: "folio-mobile-nav" });
+    const header = main.createDiv({ cls: "jacket-view-header is-open" });
+    const mobile = header.createDiv({ cls: "jacket-mobile-nav" });
     this.iconButton(
       mobile,
       this.query.statuses.length === 1 ? this.query.statuses[0] : "Library",
-      FOLIO_ICON,
+      JACKET_ICON,
       () => {
         const menu = new Menu().setUseNativeMenu(false);
         for (const status of ["", ...STATUSES])
@@ -279,11 +279,11 @@ export class FolioView extends ItemView {
       true,
     );
     const wrap = header.createDiv({
-      cls: "folio-search-wrap search-input-container",
+      cls: "jacket-search-wrap search-input-container",
     });
-    setIcon(wrap.createSpan({ cls: "folio-search-icon" }), "search");
+    setIcon(wrap.createSpan({ cls: "jacket-search-icon" }), "search");
     const input = wrap.createEl("input", {
-      cls: "folio-input folio-search-input",
+      cls: "jacket-input jacket-search-input",
       type: "search",
       placeholder: "Search books, authors, genres, series…",
       attr: {
@@ -306,11 +306,11 @@ export class FolioView extends ItemView {
       input.focus();
       this.paintResults();
       this.paintChrome();
-    }).addClass("folio-search-clear");
-    this.chrome = main.createDiv({ cls: "folio-view-filters" });
+    }).addClass("jacket-search-clear");
+    this.chrome = main.createDiv({ cls: "jacket-view-filters" });
     this.paintChrome();
-    this.scroller = main.createDiv({ cls: "folio-view-body" });
-    this.result = this.scroller.createDiv({ cls: "folio-gridwrap" });
+    this.scroller = main.createDiv({ cls: "jacket-view-body" });
+    this.result = this.scroller.createDiv({ cls: "jacket-gridwrap" });
     this.paintResults();
     const scroller = this.scroller;
     scroller.scrollTop = this.scroll;
@@ -327,10 +327,10 @@ export class FolioView extends ItemView {
     primary = false,
   ): HTMLButtonElement {
     const b = parent.createEl("button", {
-      cls: `folio-btn${primary ? " mod-cta" : ""}`,
+      cls: `jacket-btn${primary ? " mod-cta" : ""}`,
       attr: { type: "button", "aria-label": label, title: label },
     });
-    setIcon(b.createSpan({ cls: "folio-button-icon" }), icon);
+    setIcon(b.createSpan({ cls: "jacket-button-icon" }), icon);
     b.createSpan({ text: label });
     b.onclick = action;
     return b;
@@ -340,7 +340,7 @@ export class FolioView extends ItemView {
     if (!side) return;
     side.empty();
     const books = this.plugin.books();
-    const tabs = side.createDiv({ cls: "folio-tabs" });
+    const tabs = side.createDiv({ cls: "jacket-tabs" });
     const icons = [
       "layout-grid",
       "book-open",
@@ -358,7 +358,7 @@ export class FolioView extends ItemView {
       "Abandoned",
     ].forEach((status, i) => {
       const b = tabs.createEl("button", {
-        cls: "folio-tab",
+        cls: "jacket-tab",
         attr: {
           type: "button",
           "aria-label": status || "Library",
@@ -368,8 +368,8 @@ export class FolioView extends ItemView {
           ),
         },
       });
-      setIcon(b.createSpan({ cls: "folio-tab-icon" }), icons[i]);
-      b.createSpan({ cls: "folio-tab-label", text: status || "Library" });
+      setIcon(b.createSpan({ cls: "jacket-tab-icon" }), icons[i]);
+      b.createSpan({ cls: "jacket-tab-label", text: status || "Library" });
       b.toggleClass(
         "is-active",
         this.query.statuses.length === (status ? 1 : 0) &&
@@ -382,7 +382,7 @@ export class FolioView extends ItemView {
         this.render();
       };
     });
-    const tags = side.createDiv({ cls: "folio-side-tags" });
+    const tags = side.createDiv({ cls: "jacket-side-tags" });
     for (const [label, key] of [
       ["Genres", "genres"],
       ["Lists", "lists"],
@@ -392,12 +392,12 @@ export class FolioView extends ItemView {
         for (const value of key === "genres" ? b.genre : b.lists)
           counts.set(value, (counts.get(value) || 0) + 1);
       if (!counts.size) continue;
-      tags.createDiv({ cls: "folio-side-heading", text: label });
+      tags.createDiv({ cls: "jacket-side-heading", text: label });
       for (const [name, n] of [...counts]
         .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
         .slice(0, 12)) {
         const row = tags.createEl("button", {
-          cls: "folio-side-tag",
+          cls: "jacket-side-tag",
           attr: {
             type: "button",
             "aria-label": `${label}: ${name}`,
@@ -405,13 +405,13 @@ export class FolioView extends ItemView {
           },
         });
         row.createSpan({
-          cls: "folio-side-tag-name",
+          cls: "jacket-side-tag-name",
           text:
             key === "genres"
               ? `#${name.toLocaleLowerCase().replace(/\s+/g, "-")}`
               : name,
         });
-        row.createSpan({ cls: "folio-side-tag-count", text: String(n) });
+        row.createSpan({ cls: "jacket-side-tag-count", text: String(n) });
         row.toggleClass("is-active", this.query[key].includes(name));
         row.onclick = () => {
           this.query[key] = this.query[key].includes(name)
@@ -423,10 +423,10 @@ export class FolioView extends ItemView {
       }
     }
     const add = side.createEl("button", {
-      cls: "folio-side-add",
+      cls: "jacket-side-add",
       attr: { type: "button", "aria-label": "Add book" },
     });
-    setIcon(add.createSpan({ cls: "folio-side-add-icon" }), "plus");
+    setIcon(add.createSpan({ cls: "jacket-side-add-icon" }), "plus");
     add.createSpan({ text: "Add book" });
     add.onclick = () => this.plugin.catalogDialog();
   }
@@ -443,8 +443,8 @@ export class FolioView extends ItemView {
       !this.query.liked &&
       books.length >= 4
     ) {
-      const tryRow = el.createDiv({ cls: "folio-suggest" });
-      tryRow.createSpan({ cls: "folio-suggest-label", text: "Try" });
+      const tryRow = el.createDiv({ cls: "jacket-suggest" });
+      tryRow.createSpan({ cls: "jacket-suggest-label", text: "Try" });
       for (const pick of suggestions({
         recent: [],
         people: books.flatMap((b) => b.author),
@@ -452,7 +452,7 @@ export class FolioView extends ItemView {
         years: [],
       })) {
         const chip = tryRow.createEl("button", {
-          cls: `folio-chip folio-suggest-chip is-${pick.kind}`,
+          cls: `jacket-chip jacket-suggest-chip is-${pick.kind}`,
           text: pick.label,
           attr: { type: "button" },
         });
@@ -464,7 +464,7 @@ export class FolioView extends ItemView {
         };
       }
     }
-    const bar = el.createDiv({ cls: "folio-chips folio-filterbar" });
+    const bar = el.createDiv({ cls: "jacket-chips jacket-filterbar" });
     const active = [
       ...this.query.statuses,
       ...this.query.genres,
@@ -494,14 +494,14 @@ export class FolioView extends ItemView {
         this.filterSheet.open();
       },
     );
-    filters.className = "folio-chip folio-filter-btn";
+    filters.className = "jacket-chip jacket-filter-btn";
     if (active.length)
       filters.createSpan({
-        cls: "folio-filter-count",
+        cls: "jacket-filter-count",
         text: String(active.length),
       });
     const seg = bar.createDiv({
-      cls: "folio-seg folio-layout-seg",
+      cls: "jacket-seg jacket-layout-seg",
       attr: { role: "group", "aria-label": "View" },
     });
     for (const [id, label, icon] of [
@@ -510,7 +510,7 @@ export class FolioView extends ItemView {
       ["list", "List", "list"],
     ] as const) {
       const b = seg.createEl("button", {
-        cls: "folio-seg-btn",
+        cls: "jacket-seg-btn",
         attr: {
           type: "button",
           "aria-label": label,
@@ -578,7 +578,7 @@ export class FolioView extends ItemView {
         menu.showAtPosition({ x: r.left, y: r.bottom });
       },
     );
-    sort.className = "folio-chip folio-sort-btn";
+    sort.className = "jacket-chip jacket-sort-btn";
     const descending =
       this.query.sort === "rating" ? !this.sortFlip : this.sortFlip;
     sort.setAttr(
@@ -586,7 +586,7 @@ export class FolioView extends ItemView {
       `Sort books: ${sortLabels[this.query.sort]}, ${descending ? "descending" : "ascending"}`,
     );
     setIcon(
-      sort.createSpan({ cls: "folio-sort-dir" }),
+      sort.createSpan({ cls: "jacket-sort-dir" }),
       descending ? "arrow-down" : "arrow-up",
     );
     const group = this.iconButton(bar, "Group by series", "library", () => {
@@ -600,7 +600,7 @@ export class FolioView extends ItemView {
       this.paintResults();
       this.paintChrome();
     });
-    group.className = "folio-chip folio-group-series";
+    group.className = "jacket-chip jacket-group-series";
     group.toggleClass("is-active", this.groupSeries);
     group.setAttr("aria-pressed", String(this.groupSeries));
     group.title = "Group by series; books within a series follow volume order";
@@ -609,16 +609,16 @@ export class FolioView extends ItemView {
       this.paintResults();
       this.paintChrome();
     });
-    like.className = "folio-chip folio-liked-filter";
+    like.className = "jacket-chip jacket-liked-filter";
     like.setAttr("aria-pressed", String(this.query.liked));
     like.toggleClass("is-active", this.query.liked);
     this.iconButton(bar, "Update library", "refresh-cw", () =>
       this.plugin.batchCovers(),
-    ).className = "folio-chip folio-update-library";
+    ).className = "jacket-chip jacket-update-library";
     if (this.query.reader) {
       const label = READER_PRESENCE_LABELS[this.query.reader];
       const chip = bar.createEl("button", {
-        cls: "folio-chip is-active",
+        cls: "jacket-chip is-active",
         text: `${label} ×`,
         attr: { type: "button", "aria-label": `Remove filter: ${label}` },
       });
@@ -632,7 +632,7 @@ export class FolioView extends ItemView {
     for (const key of ["statuses", "genres", "lists"] as const)
       for (const value of this.query[key]) {
         const chip = bar.createEl("button", {
-          cls: "folio-chip is-active",
+          cls: "jacket-chip is-active",
           text: `${value} ×`,
           attr: { type: "button", "aria-label": `Remove filter: ${value}` },
         });
@@ -653,11 +653,11 @@ export class FolioView extends ItemView {
     if (this.sortFlip) rows.reverse();
     this.result.toggleClass("is-dense", this.layout === "dense");
     const summary = this.result.createDiv({
-      cls: "folio-summary folio-result-count",
+      cls: "jacket-summary jacket-result-count",
       attr: { "aria-live": "polite" },
     });
     summary.createSpan({
-      cls: "folio-summary-label",
+      cls: "jacket-summary-label",
       text:
         this.query.statuses.length === 1 ? this.query.statuses[0] : "Library",
     });
@@ -680,28 +680,28 @@ export class FolioView extends ItemView {
     if (this.groupSeries) {
       for (const group of groupBySeries(rows, all)) {
         const section = this.result.createEl("section", {
-          cls: "folio-series-group",
+          cls: "jacket-series-group",
         });
-        const heading = section.createEl("h3", { cls: "folio-series-heading" });
+        const heading = section.createEl("h3", { cls: "jacket-series-heading" });
         const toggle = heading.createEl("button", {
-          cls: "folio-series-toggle",
+          cls: "jacket-series-toggle",
           attr: {
             type: "button",
             "aria-expanded": String(!this.collapsedSeries.has(group.key)),
           },
         });
-        const icon = toggle.createSpan({ cls: "folio-series-chevron" });
-        const label = toggle.createSpan({ cls: "folio-series-label" });
+        const icon = toggle.createSpan({ cls: "jacket-series-chevron" });
+        const label = toggle.createSpan({ cls: "jacket-series-label" });
         label.createSpan({ text: group.title });
         if (group.authors)
-          label.createSpan({ cls: "folio-series-author", text: group.authors });
+          label.createSpan({ cls: "jacket-series-author", text: group.authors });
         toggle.createSpan({
-          cls: "folio-series-count",
+          cls: "jacket-series-count",
           text: `${group.books.length} ${group.books.length === 1 ? "book" : "books"}`,
         });
         if (group.key !== "no-series") {
           const browse = heading.createEl("button", {
-            cls: "folio-btn folio-browse-series",
+            cls: "jacket-btn jacket-browse-series",
             attr: { type: "button" },
           });
           setIcon(browse.createSpan(), "sparkles");
@@ -713,8 +713,8 @@ export class FolioView extends ItemView {
               group.key.startsWith("source:") ? group.key.slice(7) : undefined,
             );
         }
-        const content = section.createDiv({ cls: "folio-series-books" });
-        content.id = `folio-series-${crypto.randomUUID()}`;
+        const content = section.createDiv({ cls: "jacket-series-books" });
+        content.id = `jacket-series-${crypto.randomUUID()}`;
         toggle.setAttr("aria-controls", content.id);
         const update = () => {
           const collapsed = this.collapsedSeries.has(group.key);
@@ -754,11 +754,11 @@ export class FolioView extends ItemView {
   ): void {
     // Adapted from Reel renderPosterGrid: poster, fixed corner marks, caption, tap to details.
     const grid = parent.createDiv({
-      cls: this.layout === "list" ? "folio-list" : "folio-grid",
+      cls: this.layout === "list" ? "jacket-list" : "jacket-grid",
     });
     for (const b of rows) {
       const cell = grid.createDiv({
-        cls: this.layout === "list" ? "folio-cell folio-row" : "folio-cell",
+        cls: this.layout === "list" ? "jacket-cell jacket-row" : "jacket-cell",
         attr: {
           role: "button",
           tabindex: "0",
@@ -768,15 +768,15 @@ export class FolioView extends ItemView {
       const poster = cell.createDiv({
         cls:
           this.layout === "list"
-            ? "folio-cell-poster folio-row-thumb"
-            : "folio-cell-poster",
+            ? "jacket-cell-poster jacket-row-thumb"
+            : "jacket-cell-poster",
       });
       this.plugin.cover(poster, b);
       const presence = readerPresence(b.properties);
       const presenceLabel = READER_PRESENCE_LABELS[presence];
       if (presence === "present") {
         const badge = poster.createDiv({
-          cls: "folio-reader-presence",
+          cls: "jacket-reader-presence",
           attr: {
             role: "img",
             "aria-label": presenceLabel,
@@ -798,39 +798,39 @@ export class FolioView extends ItemView {
       if (statusIcon)
         setIcon(
           poster.createDiv({
-            cls: "folio-cell-status-icon",
+            cls: "jacket-cell-status-icon",
             attr: { role: "img", "aria-label": b.status! },
           }),
           statusIcon,
         );
       let scoreOverlay: HTMLElement | undefined;
       if (b.rating != null || b.liked || catalogScore) {
-        const scores = poster.createDiv({ cls: "folio-cover-ratings" });
+        const scores = poster.createDiv({ cls: "jacket-cover-ratings" });
         scoreOverlay = scores;
         if (b.rating != null || b.liked) {
           const label = `${b.rating == null ? "No personal rating" : `Your rating ${b.rating} / 5`}${b.liked ? " · Liked" : ""}`;
           const personal = scores.createDiv({
-            cls: "folio-cover-rating is-personal",
+            cls: "jacket-cover-rating is-personal",
             attr: { role: "img", "aria-label": label },
           });
-          setIcon(personal.createSpan({ cls: "folio-rating-symbol" }), "star");
+          setIcon(personal.createSpan({ cls: "jacket-rating-symbol" }), "star");
           if (b.rating != null) personal.createSpan({ text: String(b.rating) });
           if (b.liked)
             setIcon(
-              personal.createSpan({ cls: "folio-rating-liked" }),
+              personal.createSpan({ cls: "jacket-rating-liked" }),
               "heart",
             );
         }
         if (catalogScore) {
           const source = scores.createDiv({
-            cls: `folio-cover-rating is-${catalogScore.provider}`,
+            cls: `jacket-cover-rating is-${catalogScore.provider}`,
             attr: {
               role: "img",
               "aria-label": catalogRatingLabel(catalogScore)!,
             },
           });
           setIcon(
-            source.createSpan({ cls: "folio-rating-symbol" }),
+            source.createSpan({ cls: "jacket-rating-symbol" }),
             "book-open",
           );
           source.createSpan({
@@ -848,7 +848,7 @@ export class FolioView extends ItemView {
         percent <= 100
       ) {
         const bar = poster.createDiv({
-          cls: "folio-cell-progress",
+          cls: "jacket-cell-progress",
           attr: {
             role: "progressbar",
             "aria-label": "Device reading position",
@@ -859,16 +859,16 @@ export class FolioView extends ItemView {
             title: snapshot,
           },
         });
-        bar.style.setProperty("--folio-fill", String(percent / 100));
+        bar.style.setProperty("--jacket-fill", String(percent / 100));
       }
       const caption = cell.createDiv({
         cls:
           this.layout === "list"
-            ? "folio-cell-caption folio-row-body"
-            : "folio-cell-caption",
+            ? "jacket-cell-caption jacket-row-body"
+            : "jacket-cell-caption",
       });
-      caption.createDiv({ cls: "folio-cell-title", text: b.title });
-      caption.createDiv({ cls: "folio-cell-year", text: b.author.join(", ") });
+      caption.createDiv({ cls: "jacket-cell-title", text: b.title });
+      caption.createDiv({ cls: "jacket-cell-year", text: b.author.join(", ") });
       if (this.layout === "list" && scoreOverlay)
         caption.appendChild(scoreOverlay);
       if (this.groupSeries && seriesMemberships(b.properties).length) {
@@ -877,13 +877,13 @@ export class FolioView extends ItemView {
           : seriesPosition(b, seriesName);
         if (volume !== undefined)
           caption.createDiv({
-            cls: "folio-cell-volume",
+            cls: "jacket-cell-volume",
             text: `Book ${volume}`,
           });
       }
       if (snapshot)
         caption.createDiv({
-          cls: "folio-cell-position",
+          cls: "jacket-cell-position",
           text:
             typeof percent === "number" &&
             Number.isFinite(percent) &&
@@ -898,7 +898,7 @@ export class FolioView extends ItemView {
         this.selected = b.path;
         this.render();
         if (this.scroller) this.scroller.scrollTop = 0;
-        this.contentEl.querySelector<HTMLButtonElement>(".folio-back")?.focus();
+        this.contentEl.querySelector<HTMLButtonElement>(".jacket-back")?.focus();
       };
       cell.onclick = open;
       cell.onkeydown = (e) => {
@@ -971,18 +971,18 @@ export class FolioView extends ItemView {
   }
   /** Reel DetailScreen.render(): back bar, hero, entry/actions/meta side and reference tabs. */
   private detail(el: HTMLElement, b: Book): void {
-    const root = el.createDiv({ cls: "folio-detail" });
-    const bar = root.createDiv({ cls: "folio-detail-bar" });
+    const root = el.createDiv({ cls: "jacket-detail" });
+    const bar = root.createDiv({ cls: "jacket-detail-bar" });
     this.iconButton(bar, "Library", "arrow-left", () => {
       this.selected = undefined;
       this.render();
-    }).addClass("folio-back");
+    }).addClass("jacket-back");
     this.iconButton(
       bar,
       "Open note",
       "file-text",
       () => void this.plugin.openNote(b.path, b.path).catch(() => this.fail()),
-    ).addClass("folio-open-note");
+    ).addClass("jacket-open-note");
     const more = this.iconButton(bar, "More actions", "ellipsis", () => {
       const menu = new Menu().setUseNativeMenu(false);
       menu.addItem((i) =>
@@ -1030,47 +1030,47 @@ export class FolioView extends ItemView {
             );
             void navigator.clipboard
               .writeText(link)
-              .catch(() => new Notice("Folio: could not copy the note link."));
+              .catch(() => new Notice("Jacket: could not copy the note link."));
           }),
       );
       const bounds = more.getBoundingClientRect();
       menu.showAtPosition({ x: bounds.left, y: bounds.bottom });
     });
-    more.addClass("folio-more-actions");
-    const page = root.createDiv({ cls: "folio-detail-page" });
-    const hero = page.createDiv({ cls: "folio-hero" });
-    const poster = hero.createDiv({ cls: "folio-hero-poster" });
+    more.addClass("jacket-more-actions");
+    const page = root.createDiv({ cls: "jacket-detail-page" });
+    const hero = page.createDiv({ cls: "jacket-hero" });
+    const poster = hero.createDiv({ cls: "jacket-hero-poster" });
     this.plugin.cover(poster, b);
     const artwork = poster.querySelector("img");
     if (artwork) {
       hero.addClass("has-cover");
       hero.style.setProperty(
-        "--folio-book-art",
+        "--jacket-book-art",
         `url(${JSON.stringify(artwork.src)})`,
       );
     }
-    const body = hero.createDiv({ cls: "folio-hero-body" });
-    const title = body.createDiv({ cls: "folio-hero-title" });
+    const body = hero.createDiv({ cls: "jacket-hero-body" });
+    const title = body.createDiv({ cls: "jacket-hero-title" });
     title.createSpan({ text: b.title });
     if (b.published)
-      title.createSpan({ cls: "folio-dim", text: ` ${b.published}` });
-    const sub = body.createDiv({ cls: "folio-hero-sub" });
+      title.createSpan({ cls: "jacket-dim", text: ` ${b.published}` });
+    const sub = body.createDiv({ cls: "jacket-hero-sub" });
     sub.createSpan({ text: b.author.join(", ") });
     for (const entry of seriesMemberships(b.properties)) {
-      const membership = sub.createSpan({ cls: "folio-series-membership" });
+      const membership = sub.createSpan({ cls: "jacket-series-membership" });
       membership.createSpan({ text: seriesLabel(entry) });
       const browse = membership.createEl("button", {
-        cls: "folio-btn folio-browse-series",
+        cls: "jacket-btn jacket-browse-series",
         attr: { type: "button", "aria-label": `More in series: ${entry.name}` },
       });
       setIcon(browse.createSpan(), "sparkles");
       browse.createSpan({ text: "More in series" });
       browse.onclick = () => this.plugin.browseSeries?.(b, entry.name);
     }
-    const genres = body.createDiv({ cls: "folio-hero-genres" });
+    const genres = body.createDiv({ cls: "jacket-hero-genres" });
     for (const name of b.genre) {
       const g = genres.createEl("button", {
-        cls: "folio-chip static",
+        cls: "jacket-chip static",
         text: name,
       });
       g.onclick = () => {
@@ -1079,9 +1079,9 @@ export class FolioView extends ItemView {
         this.render();
       };
     }
-    const facts = body.createDiv({ cls: "folio-hero-sub" });
+    const facts = body.createDiv({ cls: "jacket-hero-sub" });
     facts.createSpan({
-      cls: "folio-badge",
+      cls: "jacket-badge",
       text: b.status || "Status not set",
     });
     if (b.rating != null)
@@ -1090,7 +1090,7 @@ export class FolioView extends ItemView {
     const catalogScore = bookCatalogRating(b.properties);
     if (catalogScore)
       facts.createEl("a", {
-        cls: "folio-catalog-rating",
+        cls: "jacket-catalog-rating",
         text: catalogRatingLabel(catalogScore),
         href: catalogScore.url,
         attr: { target: "_blank", rel: "noopener noreferrer" },
@@ -1098,7 +1098,7 @@ export class FolioView extends ItemView {
     if (this.plugin.readerConnected?.()) {
       const presence = readerPresence(b.properties);
       facts.createSpan({
-        cls: `folio-reader-state is-${presence}`,
+        cls: `jacket-reader-state is-${presence}`,
         text: READER_PRESENCE_LABELS[presence],
         attr: {
           title:
@@ -1110,13 +1110,13 @@ export class FolioView extends ItemView {
       text(b.properties.description) || text(b.properties.overview);
     if (overview) {
       const synopsis = body.createDiv({
-        cls: "folio-hero-overview",
+        cls: "jacket-hero-overview",
         text: overview,
       });
       if (overview.length > 450) {
         synopsis.addClass("is-collapsed");
         const expand = body.createEl("button", {
-          cls: "folio-synopsis-toggle",
+          cls: "jacket-synopsis-toggle",
           text: "Read more",
           attr: { "aria-expanded": "false" },
         });
@@ -1130,7 +1130,7 @@ export class FolioView extends ItemView {
     }
     const links = catalogLinks(b.properties);
     if (links.length) {
-      const sources = body.createDiv({ cls: "folio-hero-sources" });
+      const sources = body.createDiv({ cls: "jacket-hero-sources" });
       for (const link of links)
         sources.createEl("a", {
           text: link.label,
@@ -1138,41 +1138,41 @@ export class FolioView extends ItemView {
           attr: { target: "_blank", rel: "noopener noreferrer" },
         });
     }
-    const cols = page.createDiv({ cls: "folio-detail-cols" });
-    const side = cols.createDiv({ cls: "folio-detail-side" });
-    const main = cols.createDiv({ cls: "folio-detail-main" });
-    const entry = side.createDiv({ cls: "folio-panel" });
-    entry.createDiv({ cls: "folio-panel-title", text: "Your entry" });
-    const ratingControl = entry.createDiv({ cls: "folio-control" });
-    ratingControl.createDiv({ cls: "folio-field-label", text: "Rating" });
-    const rating = ratingControl.createDiv({ cls: "folio-rating-row" });
+    const cols = page.createDiv({ cls: "jacket-detail-cols" });
+    const side = cols.createDiv({ cls: "jacket-detail-side" });
+    const main = cols.createDiv({ cls: "jacket-detail-main" });
+    const entry = side.createDiv({ cls: "jacket-panel" });
+    entry.createDiv({ cls: "jacket-panel-title", text: "Your entry" });
+    const ratingControl = entry.createDiv({ cls: "jacket-control" });
+    ratingControl.createDiv({ cls: "jacket-field-label", text: "Rating" });
+    const rating = ratingControl.createDiv({ cls: "jacket-rating-row" });
     renderStars(rating, {
       value: b.rating,
       onChange: (v) => this.save(b, { rating: v ?? null }),
     });
     rating.createSpan({
-      cls: "folio-rating-readout",
+      cls: "jacket-rating-readout",
       text: b.rating == null ? "—" : `${b.rating} / 5`,
     });
-    const likeBox = entry.createDiv({ cls: "folio-control" });
-    likeBox.createDiv({ cls: "folio-field-label", text: "Liked" });
+    const likeBox = entry.createDiv({ cls: "jacket-control" });
+    likeBox.createDiv({ cls: "jacket-field-label", text: "Liked" });
     const heart = this.button(likeBox, b.liked ? "♥ Liked" : "♡ Like", () =>
       this.save(b, { liked: !b.liked }),
     );
-    heart.className = "folio-heart";
+    heart.className = "jacket-heart";
     heart.toggleClass("is-on", b.liked);
     heart.setAttr("aria-pressed", String(b.liked));
     const controls = entry.createDiv({
-      cls: "folio-control folio-detail-controls",
+      cls: "jacket-control jacket-detail-controls",
     });
-    controls.createDiv({ cls: "folio-field-label", text: "Reading status" });
+    controls.createDiv({ cls: "jacket-field-label", text: "Reading status" });
     const statuses = controls.createDiv({
-      cls: "folio-status-row",
+      cls: "jacket-status-row",
       attr: { role: "group", "aria-label": "Reading status" },
     });
     for (const status of STATUSES) {
       const button = statuses.createEl("button", {
-        cls: "folio-chip",
+        cls: "jacket-chip",
         text: status,
         attr: {
           type: "button",
@@ -1184,14 +1184,14 @@ export class FolioView extends ItemView {
       button.onclick = () => this.save(b, { status });
     }
     controls.createDiv({
-      cls: "folio-hint",
+      cls: "jacket-hint",
       text: `Current status: ${b.status || b.rawStatus || "Not set"}`,
       attr: { role: "status", "aria-live": "polite" },
     });
     const annotations = text(b.properties["remarkable-annotations"]);
     const actions = side
-      .createDiv({ cls: "folio-panel" })
-      .createDiv({ cls: "folio-detail-actions" });
+      .createDiv({ cls: "jacket-panel" })
+      .createDiv({ cls: "jacket-detail-actions" });
     this.iconButton(actions, "Update metadata", "search", () =>
       this.plugin.catalogDialog(b),
     );
@@ -1208,8 +1208,8 @@ export class FolioView extends ItemView {
             .openNote(annotations, b.path)
             .catch(() => this.fail()),
       );
-    const meta = side.createDiv({ cls: "folio-panel folio-meta" });
-    meta.createDiv({ cls: "folio-panel-title", text: "Book details" });
+    const meta = side.createDiv({ cls: "jacket-panel jacket-meta" });
+    meta.createDiv({ cls: "jacket-panel-title", text: "Book details" });
     for (const [label, value] of [
       ["Published", b.published],
       ["First published", text(b.properties["original-published-year"])],
@@ -1221,14 +1221,14 @@ export class FolioView extends ItemView {
       ["Lists", b.lists.join(", ")],
     ])
       if (value) {
-        const row = meta.createDiv({ cls: "folio-meta-row" });
-        row.createSpan({ cls: "folio-meta-key", text: label! });
-        row.createSpan({ cls: "folio-meta-value", text: value });
+        const row = meta.createDiv({ cls: "jacket-meta-row" });
+        row.createSpan({ cls: "jacket-meta-key", text: label! });
+        row.createSpan({ cls: "jacket-meta-value", text: value });
       }
     const position = readingPositionLabel(b);
     if (position) {
-      const box = main.createDiv({ cls: "folio-panel folio-reading-position" });
-      box.createDiv({ cls: "folio-panel-title", text: "Device position" });
+      const box = main.createDiv({ cls: "jacket-panel jacket-reading-position" });
+      box.createDiv({ cls: "jacket-panel-title", text: "Device position" });
       box.createDiv({ text: position });
       const percent = b.properties["remarkable-progress"];
       if (
@@ -1238,7 +1238,7 @@ export class FolioView extends ItemView {
         percent <= 100
       ) {
         const bar = box.createDiv({
-          cls: "folio-progress",
+          cls: "jacket-progress",
           attr: {
             role: "progressbar",
             "aria-label": "Device reading position",
@@ -1248,30 +1248,30 @@ export class FolioView extends ItemView {
             "aria-valuetext": position,
           },
         });
-        bar.style.setProperty("--folio-fill", String(percent / 100));
+        bar.style.setProperty("--jacket-fill", String(percent / 100));
       }
       box.createDiv({
-        cls: "folio-hint",
+        cls: "jacket-hint",
         text: "Last synced position from reMarkable.",
       });
     }
-    const facets = main.createDiv({ cls: "folio-facets" });
-    const header = facets.createDiv({ cls: "folio-notes-header" });
+    const facets = main.createDiv({ cls: "jacket-facets" });
+    const header = facets.createDiv({ cls: "jacket-notes-header" });
     const tabs = header.createDiv({
-      cls: "folio-facet-tabs",
+      cls: "jacket-facet-tabs",
       attr: { role: "tablist", "aria-label": "Book content" },
     });
-    const noteActions = header.createDiv({ cls: "folio-notes-toolbar" });
+    const noteActions = header.createDiv({ cls: "jacket-notes-toolbar" });
     noteActions.hidden = this.detailTab !== "notes";
-    const panes = facets.createDiv({ cls: "folio-facet-body" });
-    const notes = panes.createDiv({ cls: "folio-my-notes" });
+    const panes = facets.createDiv({ cls: "jacket-facet-body" });
+    const notes = panes.createDiv({ cls: "jacket-my-notes" });
 
     const personal = notes.createDiv();
     const component = new Component();
     component.load();
     this.markdown = component;
     if (annotations) {
-      const section = panes.createDiv({ cls: "folio-annotations" });
+      const section = panes.createDiv({ cls: "jacket-annotations" });
       const target = annotations
         .replace(/^!?(\[\[)/, "")
         .replace(/\]\]$/, "")
@@ -1304,18 +1304,18 @@ export class FolioView extends ItemView {
       else rendered.setText("Annotation note not found.");
     }
     const annotationPane =
-      panes.querySelector<HTMLElement>(".folio-annotations") ??
+      panes.querySelector<HTMLElement>(".jacket-annotations") ??
       panes.createDiv({
-        cls: "folio-annotations",
+        cls: "jacket-annotations",
         text: "No annotation note linked to this book.",
       });
     const panels = [notes, annotationPane];
     const keys = ["notes", "annotations"] as const;
-    const id = `folio-content-${crypto.randomUUID()}`;
+    const id = `jacket-content-${crypto.randomUUID()}`;
     keys.forEach((key, i) => {
       const label = i === 0 ? "My notes" : "Annotations";
       const tab = tabs.createEl("button", {
-        cls: "folio-facet-tab",
+        cls: "jacket-facet-tab",
         text: label,
         attr: {
           type: "button",

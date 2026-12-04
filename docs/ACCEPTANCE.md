@@ -2,7 +2,7 @@
 
 ## UI and library
 
-- Folio and movie Reel coexist without command/view/CSS/settings collisions.
+- Jacket and movie Reel coexist without command/view/CSS/settings collisions.
 - Reel-style gallery, search/filter/sort, details and stars are visually verified in an isolated vault, not just compiled.
 - All UI is English with consistent capitalization. Film/TV terminology and irrelevant integrations are absent.
 - The current status is always clear. Finishing a book updates it directly; a reset event form must not suggest the completion was undone.

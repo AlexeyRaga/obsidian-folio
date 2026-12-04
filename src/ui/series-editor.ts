@@ -29,7 +29,7 @@ export class SeriesEditor extends Modal {
   }
   onOpen(): void {
     this.alive = true;
-    this.modalEl.addClass("folio-modal", "folio-series-editor");
+    this.modalEl.addClass("jacket-modal", "jacket-series-editor");
     const root = this.contentEl;
     root.empty();
     root.createEl("h2", { text: "Edit series" });
@@ -37,14 +37,14 @@ export class SeriesEditor extends Modal {
       text: "Choose an existing series or enter a new name. Book numbers are optional. Manual changes are kept during library updates.",
     });
     const suggestions = root.createEl("datalist");
-    suggestions.id = `folio-series-options-${crypto.randomUUID()}`;
+    suggestions.id = `jacket-series-options-${crypto.randomUUID()}`;
     for (const name of this.names)
       suggestions.createEl("option", { value: name });
-    this.list = root.createDiv({ cls: "folio-series-editor-rows" });
+    this.list = root.createDiv({ cls: "jacket-series-editor-rows" });
     const draw = () => {
       this.list!.empty();
       this.entries.forEach((entry, index) => {
-        const row = this.list!.createDiv({ cls: "folio-series-editor-row" });
+        const row = this.list!.createDiv({ cls: "jacket-series-editor-row" });
         const name = row.createEl("input", {
           type: "text",
           placeholder: "Series name",
@@ -91,8 +91,8 @@ export class SeriesEditor extends Modal {
         Math.max(0, (this.entries.length - 1) * 2)
       ]?.focus();
     };
-    this.error = root.createDiv({ cls: "folio-hint", attr: { role: "alert" } });
-    const actions = root.createDiv({ cls: "folio-batch-toolbar" });
+    this.error = root.createDiv({ cls: "jacket-hint", attr: { role: "alert" } });
+    const actions = root.createDiv({ cls: "jacket-batch-toolbar" });
     const cancel = actions.createEl("button", {
       text: "Cancel",
       attr: { type: "button" },

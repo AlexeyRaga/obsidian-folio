@@ -30,7 +30,7 @@ const companion = "/tmp/Folio-Test-Vault/.obsidian/plugins/folio-qa-source";
 await mkdir(companion, { recursive: true });
 await build({
   stdin: {
-    contents: `import {Plugin} from "obsidian"; import {SourceRepository} from "./src/remarkable/repository"; export default class extends Plugin {onload(){window.FolioSourceQA={SourceRepository};} onunload(){delete window.FolioSourceQA;}}`,
+    contents: `import {Plugin} from "obsidian"; import {SourceRepository} from "./src/remarkable/repository"; export default class extends Plugin {onload(){window.JacketSourceQA={SourceRepository};} onunload(){delete window.JacketSourceQA;}}`,
     resolveDir: process.cwd(),
     loader: "ts",
   },
@@ -45,10 +45,10 @@ await writeFile(
   companion + "/manifest.json",
   JSON.stringify({
     id: "folio-qa-source",
-    name: "Folio source QA (test vault only)",
+    name: "Jacket source QA (test vault only)",
     version: "1.0.0",
     minAppVersion: "1.7.2",
-    author: "Folio tests",
+    author: "Jacket tests",
     description: "Synthetic source verification",
     isDesktopOnly: true,
   }),
@@ -65,7 +65,7 @@ if (enabled.startsWith("Error:")) {
 assert.ok(!enabled.startsWith("Error:"), enabled);
 cli("plugin:reload", "id=folio-qa-source");
 const source =
-  "const FolioSourceQA=window.FolioSourceQA;if(!FolioSourceQA)throw Error('QA companion not loaded')";
+  "const JacketSourceQA=window.JacketSourceQA;if(!JacketSourceQA)throw Error('QA companion not loaded')";
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const catalog = {
   items: [
@@ -94,7 +94,7 @@ const catalog = {
   failed: [],
   complete: true,
 };
-const setup = `${source};const repo=new FolioSourceQA.SourceRepository(app,()=> 'Source QA/Library');const catalog=${JSON.stringify(catalog)};`;
+const setup = `${source};const repo=new JacketSourceQA.SourceRepository(app,()=> 'Source QA/Library');const catalog=${JSON.stringify(catalog)};`;
 const initial = evaluate(
   `${setup}const report=await repo.apply(catalog,'${id(1)}',[]);return {count:report.created+report.updated+report.unchanged,path:repo.applied.get('${id(2)}')?.path};`,
 );
@@ -151,13 +151,13 @@ check(
 );
 check(
   evaluate(
-    `${source};const facade={vault:app.vault,fileManager:app.fileManager,metadataCache:{getFileCache:()=>undefined}};const repo=new FolioSourceQA.SourceRepository(facade,()=> 'Source QA/Cache delay');const catalog=${JSON.stringify(catalog)};const first=await repo.apply(catalog,'${id(1)}',[]);const card=repo.applied.get('${id(2)}');const before=card.stat.mtime;const second=await repo.apply(catalog,'${id(1)}',[]);return first.created+first.updated+first.unchanged===1&&second.unchanged===1&&card.stat.mtime===before&&app.vault.getMarkdownFiles().filter(f=>f.path.startsWith('Source QA/Cache delay/')).length===1;`,
+    `${source};const facade={vault:app.vault,fileManager:app.fileManager,metadataCache:{getFileCache:()=>undefined}};const repo=new JacketSourceQA.SourceRepository(facade,()=> 'Source QA/Cache delay');const catalog=${JSON.stringify(catalog)};const first=await repo.apply(catalog,'${id(1)}',[]);const card=repo.applied.get('${id(2)}');const before=card.stat.mtime;const second=await repo.apply(catalog,'${id(1)}',[]);return first.created+first.updated+first.unchanged===1&&second.unchanged===1&&card.stat.mtime===before&&app.vault.getMarkdownFiles().filter(f=>f.path.startsWith('Source QA/Cache delay/')).length===1;`,
   ),
   "Native delayed-cache regression: one source card and no writes on immediate repeat",
 );
 check(
   evaluate(
-    `const plugin=app.plugins.plugins.folio;const host=document.createElement('div');plugin.remarkable.display(host);const text=host.textContent;const passwords=host.querySelectorAll('input[type=password]').length;return passwords===2&&text.includes('Refresh now')&&text.includes('Book files are never downloaded')&&text.includes('Handwriting stays local as SVG');`,
+    `const plugin=app.plugins.plugins.jacket;const host=document.createElement('div');plugin.remarkable.display(host);const text=host.textContent;const passwords=host.querySelectorAll('input[type=password]').length;return passwords===2&&text.includes('Refresh now')&&text.includes('Book files are never downloaded')&&text.includes('Handwriting stays local as SVG');`,
   ),
   "Connection settings clearly expose token/code/folder/refresh and preview limits",
 );
@@ -168,7 +168,7 @@ check(
   "Installed Obsidian exposes the supported SecretStorage API (no secrets read)",
 );
 await writeFile(
-  "/tmp/folio-remarkable-local-checks.json",
+  "/tmp/jacket-remarkable-local-checks.json",
   JSON.stringify({ vault: "/tmp/Folio-Test-Vault", checks: results }, null, 2),
 );
 console.log(`${results.length} native source Obsidian checks passed`);

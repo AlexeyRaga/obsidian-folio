@@ -1,4 +1,4 @@
-/** Folio book model. Frontmatter is authoritative; device snapshots never set status. */
+/** Jacket book model. Frontmatter is authoritative; device snapshots never set status. */
 export const STATUSES = [
   "To read",
   "Reading",

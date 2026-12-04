@@ -53,12 +53,12 @@ export class InlineBookNotes extends Component {
     const session = this.drafts.get(this.file);
     if (session) {
       this.status = this.container.createDiv({
-        cls: "folio-notes-status is-error",
+        cls: "jacket-notes-status is-error",
       });
       this.status.hidden = true;
       this.message = this.status.createDiv({ attr: { role: "alert" } });
       this.discard = this.status.createEl("button", {
-        cls: "folio-btn folio-notes-discard",
+        cls: "jacket-btn jacket-notes-discard",
         text: "Discard draft and reload note",
         attr: { type: "button" },
       });
@@ -69,17 +69,17 @@ export class InlineBookNotes extends Component {
         this.refresh();
       };
       const done = toolbar.createEl("button", {
-        cls: "clickable-icon folio-notes-action folio-notes-done",
+        cls: "clickable-icon jacket-notes-action jacket-notes-done",
         attr: { type: "button", "aria-label": "Finish editing notes" },
       });
       setIcon(done, "check");
       this.retry = toolbar.createEl("button", {
-        cls: "folio-btn folio-notes-retry",
+        cls: "jacket-btn jacket-notes-retry",
         text: "Retry",
         attr: { type: "button", "aria-label": "Retry saving notes" },
       });
       this.retry.onclick = () => void session.retry();
-      const host = this.container.createDiv({ cls: "folio-notes-editor" });
+      const host = this.container.createDiv({ cls: "jacket-notes-editor" });
       this.editor = new NotesEditor(host, session);
       this.unsubscribe = session.listen(() => this.updateStatus(session));
       this.updateStatus(session);
@@ -95,11 +95,11 @@ export class InlineBookNotes extends Component {
       return;
     }
     const edit = toolbar.createEl("button", {
-      cls: "clickable-icon folio-notes-action",
+      cls: "clickable-icon jacket-notes-action",
       attr: { type: "button", "aria-label": "Edit personal notes" },
     });
     setIcon(edit, "pencil");
-    const rendered = this.container.createDiv({ cls: "folio-notes-preview" });
+    const rendered = this.container.createDiv({ cls: "jacket-notes-preview" });
     this.preview = this.addChild(new Component());
     const component = this.preview;
     edit.onclick = () =>
@@ -126,7 +126,7 @@ export class InlineBookNotes extends Component {
         const body = content.slice(getFrontMatterInfo(content).contentStart);
         if (!body.trim())
           rendered.createEl("p", {
-            cls: "folio-dim",
+            cls: "jacket-dim",
             text: "No personal notes yet. Choose Edit to write your thoughts.",
           });
         else

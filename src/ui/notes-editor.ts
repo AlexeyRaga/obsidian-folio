@@ -17,7 +17,7 @@ const states = new WeakMap<
 >();
 const editors = new WeakMap<HTMLElement, EditorView>();
 export function inlineNotesEditor(root: HTMLElement): EditorView | undefined {
-  const host = root.querySelector<HTMLElement>(".folio-notes-editor");
+  const host = root.querySelector<HTMLElement>(".jacket-notes-editor");
   return host ? editors.get(host) : undefined;
 }
 const highlight = HighlightStyle.define([

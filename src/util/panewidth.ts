@@ -2,7 +2,7 @@
  * Pane-width classes.
  *
  * The stylesheet used to decide its layout from `@media (min-width: …)`, which
- * asks the *window*. Folio lives in a pane, and a pane is not a window: it is
+ * asks the *window*. Jacket lives in a pane, and a pane is not a window: it is
  * narrow in a desktop sidebar and wide on a tablet in landscape. The two
  * disagreed, and the layout followed the wrong one.
  *

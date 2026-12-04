@@ -29,9 +29,9 @@ await build({
   bundle: true,
   format: "esm",
   platform: "node",
-  outfile: "/tmp/folio-annotation-fixtures.mjs",
+  outfile: "/tmp/jacket-annotation-fixtures.mjs",
 });
-const fixtures = await import("file:///tmp/folio-annotation-fixtures.mjs");
+const fixtures = await import("file:///tmp/jacket-annotation-fixtures.mjs");
 const { qaID } = fixtures;
 const file = await fixtures.annotationFile(fixtures.v6());
 const item = {
@@ -61,7 +61,7 @@ const snapshot = {
   unchanged: false,
   files: [{ ...file, bytes: Array.from(file.bytes) }],
 };
-const setup = `const p=app.plugins.plugins.folio;const item=${JSON.stringify(item)};const snapshot=${JSON.stringify(snapshot)};snapshot.files.forEach(f=>f.bytes=new Uint8Array(f.bytes));const card=app.vault.getAbstractFileByPath(${JSON.stringify(cardPath)});`;
+const setup = `const p=app.plugins.plugins.jacket;const item=${JSON.stringify(item)};const snapshot=${JSON.stringify(snapshot)};snapshot.files.forEach(f=>f.bytes=new Uint8Array(f.bytes));const card=app.vault.getAbstractFileByPath(${JSON.stringify(cardPath)});`;
 check(
   evaluate(
     `${setup}const result=await p.remarkable.annotations.sync(item,card,async()=>snapshot);return result==='updated';`,
@@ -100,35 +100,35 @@ check(
   "Actual local imported-block edit is reported as conflict and stays untouched",
 );
 evaluate(
-  `const p=app.plugins.plugins.folio;p.settings.libraryFolder='Annotation QA/Library';await p.saveData(p.settings);return true;`,
+  `const p=app.plugins.plugins.jacket;p.settings.libraryFolder='Annotation QA/Library';await p.saveData(p.settings);return true;`,
 );
-cli("plugin:reload", "id=folio");
-cli("command", "id=folio:open-library");
+cli("plugin:reload", "id=jacket");
+cli("command", "id=jacket:open-library");
 await new Promise((r) => setTimeout(r, 350));
 check(
   evaluate(
-    `const cell=[...document.querySelectorAll('.folio-cell')].find(e=>e.textContent.includes('Annotation preview'));const bar=cell.querySelector('[role=progressbar]');const good=!bar&&!cell.querySelector('.folio-cell-position')&&cell.querySelector('.folio-cell-status-icon')?.getAttribute('aria-label')==='Finished';cell.click();return good;`,
+    `const cell=[...document.querySelectorAll('.jacket-cell')].find(e=>e.textContent.includes('Annotation preview'));const bar=cell.querySelector('[role=progressbar]');const good=!bar&&!cell.querySelector('.jacket-cell-position')&&cell.querySelector('.jacket-cell-status-icon')?.getAttribute('aria-label')==='Finished';cell.click();return good;`,
   ),
   "Finished gallery card has a status icon and hides device progress",
 );
 await new Promise((r) => setTimeout(r, 350));
 check(
-  evaluate(`return !document.querySelector('.folio-reading-position');`),
+  evaluate(`return !document.querySelector('.jacket-reading-position');`),
   "Finished detail hides position without changing its saved snapshot",
 );
 evaluate(
-  `[...document.querySelectorAll('.folio-facet-tab')].find(e=>e.textContent==='Annotations').click();return true;`,
+  `[...document.querySelectorAll('.jacket-facet-tab')].find(e=>e.textContent==='Annotations').click();return true;`,
 );
 await new Promise((r) => setTimeout(r, 500));
 check(
   evaluate(
-    `const panel=document.querySelector('.folio-annotations');return panel.textContent.includes('A synthetic highlighted idea.')&&panel.textContent.includes('My typed reflection.')&&!!panel.querySelector('img');`,
+    `const panel=document.querySelector('.jacket-annotations');return panel.textContent.includes('A synthetic highlighted idea.')&&panel.textContent.includes('My typed reflection.')&&!!panel.querySelector('img');`,
   ),
   "Annotations tab renders imported quotes, typed note and local SVG",
 );
 check(
   evaluate(
-    `const panel=document.querySelector('.folio-annotations');return !panel.textContent.includes('folio-state')&&panel.textContent.includes(${JSON.stringify(qaID(3))});`,
+    `const panel=document.querySelector('.jacket-annotations');return !panel.textContent.includes('folio-state')&&panel.textContent.includes(${JSON.stringify(qaID(3))});`,
   ),
   "Source page identity is visible and internal checksum comment stays hidden",
 );
@@ -140,11 +140,11 @@ const screenshot = JSON.parse(
   ),
 );
 await writeFile(
-  "/tmp/folio-0.5-annotations.png",
+  "/tmp/jacket-0.5-annotations.png",
   Buffer.from(screenshot.data, "base64"),
 );
 evaluate(
-  `document.querySelector('.folio-annotations img').scrollIntoView({block:'center'});return true;`,
+  `document.querySelector('.jacket-annotations img').scrollIntoView({block:'center'});return true;`,
 );
 await new Promise((r) => setTimeout(r, 250));
 const inkScreenshot = JSON.parse(
@@ -155,7 +155,7 @@ const inkScreenshot = JSON.parse(
   ),
 );
 await writeFile(
-  "/tmp/folio-0.5-ink.png",
+  "/tmp/jacket-0.5-ink.png",
   Buffer.from(inkScreenshot.data, "base64"),
 );
 cli(
@@ -165,12 +165,12 @@ cli(
 );
 await new Promise((r) => setTimeout(r, 300));
 evaluate(
-  `document.querySelector('.folio-annotations').scrollIntoView({block:'start'});return true;`,
+  `document.querySelector('.jacket-annotations').scrollIntoView({block:'start'});return true;`,
 );
 await new Promise((r) => setTimeout(r, 250));
 check(
   evaluate(
-    `const panel=document.querySelector('.folio-annotations');return !!panel.querySelector('img')&&document.documentElement.scrollWidth<=innerWidth+1&&panel.getBoundingClientRect().width<=innerWidth;`,
+    `const panel=document.querySelector('.jacket-annotations');return !!panel.querySelector('img')&&document.documentElement.scrollWidth<=innerWidth+1&&panel.getBoundingClientRect().width<=innerWidth;`,
   ),
   "Narrow annotation view keeps local ink and text within the viewport",
 );
@@ -182,7 +182,7 @@ const mobileScreenshot = JSON.parse(
   ),
 );
 await writeFile(
-  "/tmp/folio-0.5-mobile-annotations.png",
+  "/tmp/jacket-0.5-mobile-annotations.png",
   Buffer.from(mobileScreenshot.data, "base64"),
 );
 cli(
@@ -192,7 +192,7 @@ cli(
 );
 await new Promise((r) => setTimeout(r, 200));
 evaluate(
-  `[...document.querySelectorAll('.folio-detail button')].find(e=>e.textContent==='Open annotations').click();return true;`,
+  `[...document.querySelectorAll('.jacket-detail button')].find(e=>e.textContent==='Open annotations').click();return true;`,
 );
 check(
   evaluate(
@@ -201,7 +201,7 @@ check(
   "Open annotations navigates to the exact generated source note",
 );
 await writeFile(
-  "/tmp/folio-annotations-local-checks.json",
+  "/tmp/jacket-annotations-local-checks.json",
   JSON.stringify({ vault: "/tmp/Folio-Test-Vault", checks: results }, null, 2),
 );
 console.log(

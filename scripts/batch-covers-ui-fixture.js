@@ -1,5 +1,5 @@
 // Synthetic native UI fixture. The repository adapter below never writes to any vault.
-const plugin = app.plugins.plugins.folio;
+const plugin = app.plugins.plugins.jacket;
 plugin.batchCovers();
 const ModalClass = plugin.coverBatch.constructor;
 plugin.coverBatch.close();
@@ -111,18 +111,18 @@ await new Promise((resolve) => setTimeout(resolve, 30));
 const root = modal.contentEl;
 const results = {
   queueContainsCurrentLibrary:
-    root.querySelectorAll(".folio-batch-row").length === 3,
+    root.querySelectorAll(".jacket-batch-row").length === 3,
   proposals: modal.rows.slice(0, 2).every((row) => !!row.proposal),
   nonePreselected: modal.rows.every((row) => !row.selected),
   strongAndReview:
     modal.rows[0].proposal.confidence === "Strong match" &&
     modal.rows[1].proposal.confidence === "Needs review",
-  realImages: root.querySelectorAll(".folio-batch-poster img").length === 2,
+  realImages: root.querySelectorAll(".jacket-batch-poster img").length === 2,
   strongSavedAutomatically:
     modal.rows[0].state === "Applied" && !!properties[0].cover,
   uncertainNotApplied: !properties[1].cover,
 };
-globalThis.folioBatchCoverQA = {
+globalThis.jacketBatchCoverQA = {
   modal,
   results,
   runApply: async () => {

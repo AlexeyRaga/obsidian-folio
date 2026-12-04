@@ -40,7 +40,7 @@ async function run() {
       "Books/Same [12345678].md",
     );
   });
-  await test("Only unchanged Folio-managed or original source titles and filenames are eligible", () => {
+  await test("Only unchanged Jacket-managed or original source titles and filenames are eligible", () => {
     const p = {
       title: "Original",
       "remarkable-name": "Original",

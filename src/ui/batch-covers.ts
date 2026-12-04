@@ -101,7 +101,7 @@ export class BatchCoversModal extends Modal {
       this.app.vault.on("delete", refreshFiles),
     ];
     this.reconcileCovers();
-    this.modalEl.addClass("folio-modal", "folio-batch-covers");
+    this.modalEl.addClass("jacket-modal", "jacket-batch-covers");
     this.render();
   }
   onClose(): void {
@@ -197,7 +197,7 @@ export class BatchCoversModal extends Modal {
     disabled = false,
   ): HTMLButtonElement {
     const b = parent.createEl("button", {
-      cls: "folio-btn",
+      cls: "jacket-btn",
       text: label,
       attr: { type: "button" },
     });
@@ -257,12 +257,12 @@ export class BatchCoversModal extends Modal {
     root.empty();
     root.createEl("h2", {
       text: "Update library",
-      cls: "folio-log-title",
+      cls: "jacket-log-title",
     });
     root.createEl("p", {
       text: `${rows.length} books shown. Existing values are kept. Confident updates are saved automatically. Uncertain editions need Review.`,
     });
-    const toolbar = root.createDiv({ cls: "folio-batch-toolbar" });
+    const toolbar = root.createDiv({ cls: "jacket-batch-toolbar" });
     this.button(
       toolbar,
       "Update next 10",
@@ -306,7 +306,7 @@ export class BatchCoversModal extends Modal {
       () => void this.apply(),
       this.busy || !this.rows.some((r) => r.selected),
     );
-    const filter = root.createEl("label", { cls: "folio-batch-option" });
+    const filter = root.createEl("label", { cls: "jacket-batch-option" });
     filter.createSpan({ text: "Show" });
     const view = filter.createEl("select", {
       attr: { "aria-label": "Library update filter" },
@@ -325,7 +325,7 @@ export class BatchCoversModal extends Modal {
       this.page = 0;
       this.render();
     };
-    const options = root.createEl("label", { cls: "folio-batch-option" });
+    const options = root.createEl("label", { cls: "jacket-batch-option" });
     const toggle = options.createEl("input", { attr: { type: "checkbox" } });
     toggle.checked = this.fillMetadata;
     toggle.disabled = this.busy;
@@ -336,14 +336,14 @@ export class BatchCoversModal extends Modal {
       text: "Fill missing book details (keep existing values)",
     });
     root.createDiv({
-      cls: "folio-batch-status",
+      cls: "jacket-batch-status",
       text: this.status,
       attr: { role: "status", "aria-live": "polite" },
     });
-    const list = root.createDiv({ cls: "folio-batch-list" });
+    const list = root.createDiv({ cls: "jacket-batch-list" });
     if (!rows.length)
       list.createEl("p", {
-        cls: "folio-hint",
+        cls: "jacket-hint",
         text: this.rows.length
           ? this.filter === "needs-attention"
             ? "No known issues need attention. Use Update all to check catalog updates, or All books to see every book."
@@ -351,7 +351,7 @@ export class BatchCoversModal extends Modal {
           : "No books in the library.",
       });
     for (const row of rows.slice(this.page * 10, this.page * 10 + 10)) {
-      const item = list.createDiv({ cls: "folio-batch-row" });
+      const item = list.createDiv({ cls: "jacket-batch-row" });
       const check = item.createEl("input", {
         attr: {
           type: "checkbox",
@@ -376,8 +376,8 @@ export class BatchCoversModal extends Modal {
         row.selected = check.checked;
         this.render();
       };
-      const poster = item.createDiv({ cls: "folio-batch-poster" });
-      const body = item.createDiv({ cls: "folio-batch-body" });
+      const poster = item.createDiv({ cls: "jacket-batch-poster" });
+      const body = item.createDiv({ cls: "jacket-batch-body" });
       body.createEl("strong", { text: row.book.title });
       body.createDiv({ text: row.state });
       if (row.metadataReview && row.candidate) {
@@ -389,18 +389,18 @@ export class BatchCoversModal extends Modal {
               : c.key.replace(/-/g, " "),
           );
         body.createDiv({
-          cls: "folio-hint",
+          cls: "jacket-hint",
           text: `Available changes: ${names.join(", ")}. Use Review to choose replacements.`,
         });
       }
       if (legacySeriesFormat(row.book))
         body.createDiv({
-          cls: "folio-hint",
+          cls: "jacket-hint",
           text: "Legacy series format — use Review to choose the complete series list.",
         });
       if (hasCover(row.book) && !this.coverAvailable(row.book))
         body.createDiv({
-          cls: "folio-hint",
+          cls: "jacket-hint",
           text: "Cover file missing or unsupported. Use Review to replace it.",
         });
       if (this.coverAvailable(row.book) && !row.proposal) {
@@ -422,7 +422,7 @@ export class BatchCoversModal extends Modal {
           text: `${candidate.title} — ${candidate.authors.join(", ") || "Author unknown"}`,
         });
         body.createDiv({
-          cls: "folio-hint",
+          cls: "jacket-hint",
           text: [
             candidate.provider,
             candidate.format,
@@ -538,7 +538,7 @@ export class BatchCoversModal extends Modal {
           this.busy,
         );
     }
-    const pages = root.createDiv({ cls: "folio-batch-toolbar" });
+    const pages = root.createDiv({ cls: "jacket-batch-toolbar" });
     this.button(
       pages,
       "Previous",
@@ -751,7 +751,7 @@ export class BatchCoversModal extends Modal {
         this.status = summary();
         this.render();
       }
-      new Notice(`Folio library: ${summary()}`);
+      new Notice(`Jacket library: ${summary()}`);
     } finally {
       this.busy = false;
       this.render();

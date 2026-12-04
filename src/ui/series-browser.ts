@@ -45,13 +45,13 @@ export class SeriesBrowser extends Modal {
     this.metadataChange = this.app.metadataCache.on("changed", () => {
       for (const refresh of this.refreshRows) refresh();
     });
-    this.modalEl.addClass("folio-modal", "folio-series-browser");
+    this.modalEl.addClass("jacket-modal", "jacket-series-browser");
     this.contentEl.createEl("h2", { text: this.name });
     this.contentEl.createEl("p", {
       text: "Discover more books in this series. Books already on this series shelf are hidden. Existing books can be added to the series. Catalog coverage may be incomplete.",
     });
     const form = this.contentEl.createEl("form", {
-      cls: "folio-catalog-search",
+      cls: "jacket-catalog-search",
     });
     const provider = form.createEl("select", {
       attr: { "aria-label": "Series catalog" },
@@ -67,10 +67,10 @@ export class SeriesBrowser extends Modal {
     form.createEl("button", {
       text: "Search series",
       type: "submit",
-      cls: "folio-btn",
+      cls: "jacket-btn",
     });
     this.results = this.contentEl.createDiv({
-      cls: "folio-catalog-results",
+      cls: "jacket-catalog-results",
       attr: { "aria-live": "polite" },
     });
     form.onsubmit = (e) => {
@@ -107,7 +107,7 @@ export class SeriesBrowser extends Modal {
   private button(parent: HTMLElement, text: string, action: () => void) {
     const button = parent.createEl("button", {
       text,
-      cls: "folio-btn",
+      cls: "jacket-btn",
       attr: { type: "button" },
     });
     button.onclick = action;
@@ -131,7 +131,7 @@ export class SeriesBrowser extends Modal {
             : "No series found. Try another name or catalog.",
         });
         for (const s of series) {
-          const row = this.results.createDiv({ cls: "folio-series-result" });
+          const row = this.results.createDiv({ cls: "jacket-series-result" });
           row.createEl("strong", { text: s.name });
           row.createEl("p", { text: s.authors.join(", ") });
           this.button(row, "More in series", () => void this.load(s.id));
@@ -199,21 +199,21 @@ export class SeriesBrowser extends Modal {
     }
   }
   private updateEmpty(more: boolean): void {
-    this.results.querySelector(".folio-series-empty")?.remove();
-    if (!this.results.querySelector(".folio-series-result"))
+    this.results.querySelector(".jacket-series-empty")?.remove();
+    if (!this.results.querySelector(".jacket-series-result"))
       this.results.createEl("p", {
-        cls: "folio-series-empty",
+        cls: "jacket-series-empty",
         text: more
           ? "No new books on this catalog page."
           : "No more books in this series found in this catalog.",
       });
   }
   private row(candidate: Candidate, rev: number, more: boolean): void {
-    const row = this.results.createDiv({ cls: "folio-series-result" });
+    const row = this.results.createDiv({ cls: "jacket-series-result" });
     const cover = candidate.coverUrls[0] || candidate.previewCoverURL;
     if (cover)
       row.createEl("img", {
-        cls: "folio-series-result-cover",
+        cls: "jacket-series-result-cover",
         attr: {
           src: cover,
           alt: "",
@@ -249,7 +249,7 @@ export class SeriesBrowser extends Modal {
               const target = this.target;
               this.linking = true;
               attach.disabled = true;
-              row.querySelector(".folio-series-link-error")?.remove();
+              row.querySelector(".jacket-series-link-error")?.remove();
               void this.attach(book, candidate, target)
                 .then(() => {
                   attachedPaths.add(book.path);
@@ -261,7 +261,7 @@ export class SeriesBrowser extends Modal {
                 .catch(() => {
                   if (this.alive && rev === this.revision) {
                     row.createEl("p", {
-                      cls: "folio-series-link-error",
+                      cls: "jacket-series-link-error",
                       text: "Could not add to series. The book may have changed. Search again and retry.",
                       attr: { role: "alert" },
                     });

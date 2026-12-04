@@ -8,7 +8,7 @@ on:
       - '.github/workflows/release.yml'
       - 'docs/releases/**'
 concurrency:
-  group: folio-release
+  group: jacket-release
   cancel-in-progress: false
 permissions:
   contents: read
@@ -44,4 +44,6 @@ jobs:
             echo "Release already exists; leaving it unchanged."
             exit 0
           fi
-          gh release create "$RELEASE_TAG" main.js manifest.json styles.css LICENSE NOTICE "dist/folio-$RELEASE_TAG.zip" --verify-tag --title "Folio $RELEASE_TAG" --notes-file "docs/releases/$RELEASE_TAG.md"
+          PLUGIN_ID=$(node -p "require('./manifest.json').id")
+          PLUGIN_NAME=$(node -p "require('./manifest.json').name")
+          gh release create "$RELEASE_TAG" main.js manifest.json styles.css LICENSE NOTICE "dist/$PLUGIN_ID-$RELEASE_TAG.zip" --verify-tag --title "$PLUGIN_NAME $RELEASE_TAG" --notes-file "docs/releases/$RELEASE_TAG.md"

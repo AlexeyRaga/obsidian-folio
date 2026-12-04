@@ -658,3 +658,17 @@ Prepared 0.9.0 with inline autosaving Markdown notes, standard pencil/check head
 - Metadata writes return the actual saved path and report automatic filename failures separately in both the single-book and batch flows.
 
 All 17 offline suites passed, including regressions for the review cases. The production build passed with type checking. All 12 native inline-note checks passed in Folio-Test-Vault, including restoring preview from the externally merged file. Build artifacts were refreshed in that isolated vault. No primary-vault installation, migration, or release was performed. Reel baseline remains 0.9.69 / f3c873f26371080e2c50a6521ad37e522a016f49. MIT notices are unchanged.
+
+### Jacket rename
+
+Renamed the product to Jacket and the Obsidian ID to `jacket`. Updated the view, icon, command namespace, CSS, QA scripts and archive. The official community list had no exact `jacket` ID or `Jacket` name when checked. The GitHub repository URL, release history and version remain as before.
+
+Existing `folio-*` note properties, annotation markers/signatures and content-addressed cover paths are part of the persisted format and remain compatible. Jacket uses its own SecretStorage key. The README gives the explicit upgrade steps for transferring this project's original settings and reconnecting reMarkable.
+
+All 17 offline suites passed. Production packaging passed type checking and produced `dist/jacket-0.9.0.zip` with the five expected files under `jacket/`. In the existing isolated test vault, the new ID loaded with the previous test plugin disabled. All 12 native inline-note checks and the gallery/detail signal checks passed. Verified the new view and command IDs and inspected the gallery screenshot. No primary-vault changes or release. Reel baseline remains 0.9.69 / f3c873f26371080e2c50a6521ad37e522a016f49 with MIT attribution.
+
+### reMarkable registration settings
+
+Removed the manual device-token input. Registration code exchange still stores the returned credential in Jacket's Obsidian SecretStorage entry, and reader refreshes continue using that entry. Updated setup and reconnection copy. All 17 offline suites, the targeted Cloud rerun, production packaging and diff checks passed. The registration form passed a native isolated check with synthetic transport and in-memory secrets. No live account was used.
+
+The owner authorized replacing Folio in the primary vault. Disabled and archived Folio 0.8.30, then enabled Jacket 0.9.0. Verified all five installed artifacts against the build, exact persisted settings equality, matching loaded settings and the same set of 174 book paths before and after. Reel retained its enabled state. No book notes were written as part of the switch and no Cloud sync was triggered. Jacket is ready for registration through its own credential key.

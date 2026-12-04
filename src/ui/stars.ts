@@ -26,14 +26,14 @@ export function renderStars(
   parent: HTMLElement,
   opts: StarsOptions = {},
 ): HTMLElement {
-  const root = parent.createDiv({ cls: "folio-stars" });
+  const root = parent.createDiv({ cls: "jacket-stars" });
   if (opts.readonly) root.addClass("is-readonly");
   if (opts.compact) root.addClass("is-compact");
   let value = opts.value != null ? clampRating(opts.value) : undefined;
 
   const paint = () => {
     root.setAttr("aria-label", value ? `${value} out of 5` : "No rating");
-    root.findAll(".folio-star").forEach((star, i) => {
+    root.findAll(".jacket-star").forEach((star, i) => {
       const index = i + 1;
       const filled = value != null && value >= index;
       const half = value != null && !filled && value >= index - 0.5;
@@ -43,9 +43,9 @@ export function renderStars(
   };
 
   for (let i = 1; i <= MAX_STARS; i++) {
-    const star = root.createDiv({ cls: "folio-star" });
-    star.createSpan({ cls: "folio-star-bg", text: "★" });
-    star.createSpan({ cls: "folio-star-fg", text: "★" });
+    const star = root.createDiv({ cls: "jacket-star" });
+    star.createSpan({ cls: "jacket-star-bg", text: "★" });
+    star.createSpan({ cls: "jacket-star-fg", text: "★" });
 
     if (opts.readonly) continue;
 

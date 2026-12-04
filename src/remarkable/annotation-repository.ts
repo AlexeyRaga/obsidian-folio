@@ -8,6 +8,7 @@ import {
 import { AnnotationSnapshot, digest, SourceItem, UUID } from "./cloud";
 import { AnnotatedPage, parseAnnotations, quoteLines } from "./annotations";
 import { pageOrder } from "./model";
+// These markers and the folio-annotation-* fields are the persisted note format.
 const START = "<!-- folio-annotations:start -->";
 const END = "<!-- folio-annotations:end -->";
 const HASH = /^[a-f0-9]{64}$/;

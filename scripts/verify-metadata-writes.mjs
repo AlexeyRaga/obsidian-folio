@@ -19,9 +19,9 @@ const evaluate = (code) => {
   assert.ok(out.startsWith("=> "), out);
   return JSON.parse(out.slice(3));
 };
-cli("plugin:reload", "id=folio");
+cli("plugin:reload", "id=jacket");
 evaluate(
-  `app.plugins.plugins.folio.settings.libraryFolder="Books/Library";return true;`,
+  `app.plugins.plugins.jacket.settings.libraryFolder="Books/Library";return true;`,
 );
 const path = "Books/Library/The Glass Orchard.md";
 const before = await readFile("/tmp/Folio-Test-Vault/" + path, "utf8");
@@ -37,7 +37,7 @@ const candidate = {
   fields: {},
 };
 const result = evaluate(
-  `const p=app.plugins.plugins.folio;const b=p.books().find(b=>b.path===${JSON.stringify(path)});const snapshot=JSON.parse(JSON.stringify(b.properties));await p.metadata.apply(${JSON.stringify(candidate)},[],snapshot,b,${JSON.stringify(candidate.coverUrls[0])});const f=app.vault.getAbstractFileByPath(b.path);let state;await app.fileManager.processFrontMatter(f,v=>{state=JSON.parse(JSON.stringify(v));});return {before:snapshot,after:state};`,
+  `const p=app.plugins.plugins.jacket;const b=p.books().find(b=>b.path===${JSON.stringify(path)});const snapshot=JSON.parse(JSON.stringify(b.properties));await p.metadata.apply(${JSON.stringify(candidate)},[],snapshot,b,${JSON.stringify(candidate.coverUrls[0])});const f=app.vault.getAbstractFileByPath(b.path);let state;await app.fileManager.processFrontMatter(f,v=>{state=JSON.parse(JSON.stringify(v));});return {before:snapshot,after:state};`,
 );
 for (const key of [
   "title",
@@ -61,7 +61,7 @@ console.log(
   "PASS Cover-only apply preserves book identity, manual fields and note body",
 );
 const conflict = evaluate(
-  `const p=app.plugins.plugins.folio;const b=p.books().find(b=>b.path===${JSON.stringify(path)});const snapshot=JSON.parse(JSON.stringify(b.properties));const f=app.vault.getAbstractFileByPath(b.path);await app.fileManager.processFrontMatter(f,v=>{v.title='Concurrent manual edit';});let rejected=false;try{await p.metadata.apply(${JSON.stringify(candidate)},[{key:'title',before:snapshot.title,after:'Provider title',selected:true},{key:'series',before:snapshot.series,after:'Provider series',selected:true}],snapshot,b);}catch(e){rejected=e.message.includes('changed after preview');}let state;await app.fileManager.processFrontMatter(f,v=>{state={title:v.title,series:v.series};v.title=snapshot.title;});return {rejected,state,before:snapshot};`,
+  `const p=app.plugins.plugins.jacket;const b=p.books().find(b=>b.path===${JSON.stringify(path)});const snapshot=JSON.parse(JSON.stringify(b.properties));const f=app.vault.getAbstractFileByPath(b.path);await app.fileManager.processFrontMatter(f,v=>{v.title='Concurrent manual edit';});let rejected=false;try{await p.metadata.apply(${JSON.stringify(candidate)},[{key:'title',before:snapshot.title,after:'Provider title',selected:true},{key:'series',before:snapshot.series,after:'Provider series',selected:true}],snapshot,b);}catch(e){rejected=e.message.includes('changed after preview');}let state;await app.fileManager.processFrontMatter(f,v=>{state={title:v.title,series:v.series};v.title=snapshot.title;});return {rejected,state,before:snapshot};`,
 );
 assert.ok(conflict.rejected);
 assert.equal(conflict.state.title, "Concurrent manual edit");

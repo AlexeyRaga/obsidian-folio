@@ -76,7 +76,7 @@ export class CatalogModal extends Modal {
   }
   onOpen(): void {
     this.alive = true;
-    this.modalEl.addClass("folio-modal", "folio-catalog-modal", "folio-search");
+    this.modalEl.addClass("jacket-modal", "jacket-catalog-modal", "jacket-search");
     if (this.initialCandidate) {
       if (this.hydrated) this.preview(structuredClone(this.initialCandidate));
       else {
@@ -112,7 +112,7 @@ export class CatalogModal extends Modal {
   ): HTMLButtonElement {
     const b = parent.createEl("button", {
       text: label,
-      cls: `folio-btn${primary ? " mod-cta" : ""}`,
+      cls: `jacket-btn${primary ? " mod-cta" : ""}`,
       attr: { type: "button" },
     });
     b.onclick = action;
@@ -129,22 +129,22 @@ export class CatalogModal extends Modal {
       await task();
     } catch (e) {
       if (this.alive && rev === this.revision) {
-        this.contentEl.querySelector(".folio-catalog-loading")?.remove();
+        this.contentEl.querySelector(".jacket-catalog-loading")?.remove();
         for (const p of this.contentEl.querySelectorAll(
-          ".folio-catalog-results p",
+          ".jacket-catalog-results p",
         ))
           if (p.textContent === "Searching…")
             p.textContent = "No results loaded.";
-        this.contentEl.querySelector(".folio-catalog-error")?.remove();
+        this.contentEl.querySelector(".jacket-catalog-error")?.remove();
         const error = this.contentEl.createEl("p", {
-          cls: "folio-catalog-error",
+          cls: "jacket-catalog-error",
           text:
             e instanceof Error
               ? e.message
               : "Catalog request failed. Please try again.",
           attr: { role: "alert" },
         });
-        this.contentEl.querySelector(".folio-catalog-results")?.before(error);
+        this.contentEl.querySelector(".jacket-catalog-results")?.before(error);
         error.scrollIntoView({ block: "nearest" });
       }
     } finally {
@@ -154,7 +154,7 @@ export class CatalogModal extends Modal {
   private searchScreen(): void {
     const root = this.clear();
     root.createEl("h2", {
-      cls: "folio-log-title",
+      cls: "jacket-log-title",
       text: this.existing
         ? this.coverOnly
           ? "Change cover"
@@ -163,7 +163,7 @@ export class CatalogModal extends Modal {
     });
     if (this.existing)
       root.createEl("p", { text: `For: ${this.existing.title}` });
-    const form = root.createEl("form", { cls: "folio-catalog-search" });
+    const form = root.createEl("form", { cls: "jacket-catalog-search" });
     const provider = form.createEl("select", {
       attr: { "aria-label": "Book catalog" },
     });
@@ -177,7 +177,7 @@ export class CatalogModal extends Modal {
       this.provider = provider.value as Provider;
       scheduleSearch();
     };
-    const searchWrap = form.createDiv({ cls: "folio-catalog-search-wrap" });
+    const searchWrap = form.createDiv({ cls: "jacket-catalog-search-wrap" });
     setIcon(searchWrap.createSpan(), "search");
     const input = searchWrap.createEl("input", {
       type: "search",
@@ -192,10 +192,10 @@ export class CatalogModal extends Modal {
     const search = form.createEl("button", {
       type: "submit",
       text: "Search",
-      cls: "folio-btn mod-cta",
+      cls: "jacket-btn mod-cta",
     });
     const results = root.createDiv({
-      cls: "folio-catalog-results",
+      cls: "jacket-catalog-results",
       attr: { "aria-live": "polite" },
     });
     // Reel SearchModal: debounce and sequence guard, with no stale results after a new query.
@@ -235,7 +235,7 @@ export class CatalogModal extends Modal {
     input.onkeydown = (e) => {
       if (e.key === "ArrowDown") {
         const first = results.querySelector<HTMLButtonElement>(
-          ".folio-catalog-pick",
+          ".jacket-catalog-pick",
         );
         if (first) {
           e.preventDefault();
@@ -247,7 +247,7 @@ export class CatalogModal extends Modal {
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
       const buttons = [
         ...results.querySelectorAll<HTMLButtonElement>(
-          ".folio-catalog-pick:not(:disabled)",
+          ".jacket-catalog-pick:not(:disabled)",
         ),
       ];
       const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
@@ -267,9 +267,9 @@ export class CatalogModal extends Modal {
   }
   private result(parent: HTMLElement, c: Candidate, choose: () => void): void {
     const row = parent.createDiv({
-      cls: "folio-catalog-result folio-suggestion",
+      cls: "jacket-catalog-result jacket-suggestion",
     });
-    const thumb = row.createDiv({ cls: "folio-suggestion-thumb" });
+    const thumb = row.createDiv({ cls: "jacket-suggestion-thumb" });
     const thumbnail = c.previewCoverURL ?? c.coverUrls[0];
     if (thumbnail) {
       const image = thumb.createEl("img", {
@@ -280,15 +280,15 @@ export class CatalogModal extends Modal {
         setIcon(thumb, "book-open");
       };
     } else setIcon(thumb, "book-open");
-    const body = row.createDiv({ cls: "folio-suggestion-body" });
-    body.createDiv({ cls: "folio-suggestion-title", text: c.title });
+    const body = row.createDiv({ cls: "jacket-suggestion-body" });
+    body.createDiv({ cls: "jacket-suggestion-title", text: c.title });
     body.createDiv({
-      cls: "folio-suggestion-meta",
+      cls: "jacket-suggestion-meta",
       text: c.authors.join(", "),
     });
-    const meta = body.createDiv({ cls: "folio-suggestion-meta" });
+    const meta = body.createDiv({ cls: "jacket-suggestion-meta" });
     meta.createSpan({
-      cls: "folio-badge",
+      cls: "jacket-badge",
       text: c.scope === "work" ? "Work" : "Edition",
     });
     meta.createSpan({
@@ -301,9 +301,9 @@ export class CatalogModal extends Modal {
         .filter(Boolean)
         .join(" · "),
     });
-    const actions = row.createDiv({ cls: "folio-catalog-result-actions" });
+    const actions = row.createDiv({ cls: "jacket-catalog-result-actions" });
     actions.createEl("a", {
-      cls: "folio-catalog-source",
+      cls: "jacket-catalog-source",
       text: "Source",
       href: c.url,
       attr: {
@@ -317,7 +317,7 @@ export class CatalogModal extends Modal {
       c.scope === "work" ? "Choose edition" : "Review",
       choose,
     );
-    pick.addClass("folio-catalog-pick", "folio-btn");
+    pick.addClass("jacket-catalog-pick", "jacket-btn");
     if (c.scope === "edition") pick.onclick = () => this.choose(c, pick);
     if (
       isAudio(c.format) ||
@@ -334,9 +334,9 @@ export class CatalogModal extends Modal {
       this.editionsScreen(c);
       return;
     }
-    this.contentEl.querySelector(".folio-catalog-loading")?.remove();
+    this.contentEl.querySelector(".jacket-catalog-loading")?.remove();
     this.contentEl.createEl("p", {
-      cls: "folio-catalog-loading",
+      cls: "jacket-catalog-loading",
       text: "Loading edition…",
       attr: { role: "status" },
     });
@@ -369,7 +369,7 @@ export class CatalogModal extends Modal {
         if (this.alive && rev === this.revision) this.preview(d);
       });
     });
-    const results = root.createDiv({ cls: "folio-catalog-results" });
+    const results = root.createDiv({ cls: "jacket-catalog-results" });
     let offset = 0;
     const more = this.button(
       root,
@@ -406,13 +406,13 @@ export class CatalogModal extends Modal {
       this.revision++;
       this.searchScreen();
     });
-    const previewHead = root.createDiv({ cls: "folio-preview-head" });
+    const previewHead = root.createDiv({ cls: "jacket-preview-head" });
     const previewPoster = previewHead.createDiv({
-      cls: "folio-preview-poster",
+      cls: "jacket-preview-poster",
     });
     setIcon(previewPoster, "book-open");
-    const previewBody = previewHead.createDiv({ cls: "folio-preview-body" });
-    previewBody.createEl("h2", { cls: "folio-preview-title", text: c.title });
+    const previewBody = previewHead.createDiv({ cls: "jacket-preview-body" });
+    previewBody.createEl("h2", { cls: "jacket-preview-title", text: c.title });
     previewBody.createEl("p", {
       text: [
         c.authors.join(", "),
@@ -440,7 +440,7 @@ export class CatalogModal extends Modal {
     const changes: Change[] = this.coverOnly
       ? []
       : enrichmentChanges(this.snapshot, c);
-    const table = root.createEl("table", { cls: "folio-metadata-preview" });
+    const table = root.createEl("table", { cls: "jacket-metadata-preview" });
     const header = table.createEl("tr");
     for (const label of ["Use", "Field", "Current", "Proposed"])
       header.createEl("th", { text: label });
@@ -463,7 +463,7 @@ export class CatalogModal extends Modal {
       });
       if (isSeriesFormatChange(change))
         field.createDiv({
-          cls: "folio-hint",
+          cls: "jacket-hint",
           text: "Same series and book number; convert to structured properties.",
         });
       row.createEl("td", {
@@ -484,7 +484,7 @@ export class CatalogModal extends Modal {
       });
     let selectedCover: string | undefined;
     let coverBusy = false;
-    const covers = root.createDiv({ cls: "folio-catalog-cover" });
+    const covers = root.createDiv({ cls: "jacket-catalog-cover" });
     const label = covers.createEl("label");
     const useCover = label.createEl("input", {
       type: "checkbox",
@@ -497,7 +497,7 @@ export class CatalogModal extends Modal {
     });
     const image = previewPoster;
     const error = covers.createEl("p", {
-      cls: "folio-catalog-error",
+      cls: "jacket-catalog-error",
       attr: { role: "status" },
     });
     const pick = covers.createEl("select", {
@@ -559,7 +559,7 @@ export class CatalogModal extends Modal {
       useCover.checked = !this.snapshot.cover;
       void Promise.resolve().then(show);
     }
-    const footer = root.createDiv({ cls: "folio-catalog-footer" });
+    const footer = root.createDiv({ cls: "jacket-catalog-footer" });
     const apply = this.button(
       footer,
       this.existing ? "Apply selected changes" : "Add book",
@@ -584,10 +584,10 @@ export class CatalogModal extends Modal {
             if (this.alive) {
               new Notice(
                 result.filenameUpdateFailed
-                  ? "Folio: selected changes saved. Could not update the managed filename."
+                  ? "Jacket: selected changes saved. Could not update the managed filename."
                   : this.existing
-                    ? "Folio: selected changes saved."
-                    : "Folio: book added.",
+                    ? "Jacket: selected changes saved."
+                    : "Jacket: book added.",
               );
               this.close();
             }

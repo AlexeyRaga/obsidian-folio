@@ -80,7 +80,7 @@ function token(value: string): string {
 export class CloudAuthError extends Error {
   constructor() {
     super(
-      "reMarkable authentication expired or was rejected. Reconnect your token.",
+      "reMarkable authentication expired or was rejected. Reconnect using a new registration code.",
     );
   }
 }

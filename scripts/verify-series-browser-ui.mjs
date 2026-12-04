@@ -2,7 +2,7 @@
 import { execFileSync } from "node:child_process";
 const code = `
 if(!["/tmp/Folio-Test-Vault","/private/tmp/Folio-Test-Vault"].includes(app.vault.adapter.getBasePath()))throw Error('Wrong vault');
-const p=app.plugins.plugins.folio;
+const p=app.plugins.plugins.jacket;
 if(p.remarkable.running||p.dialogs.size||p.seriesBrowsers.size)throw Error('Busy');
 const original={books:p.books,seriesBooks:p.catalog.seriesBooks,catalogDialog:p.catalogDialog};
 const results=[];const check=(c,n)=>{if(!c)throw Error(n);results.push(n);};
@@ -24,9 +24,9 @@ try{
  p.books=()=>[book,{...book,path:'Synthetic/two.md',properties:{'litres-edition-id':'2',series:[{name:'Synthetic cycle'}]}}];
  check(!!m.metadataChange,'Metadata-cache listener registered');
  for(const refresh of m.refreshRows)refresh();
- check(!m.contentEl.querySelector('.folio-series-result'),'Newly owned book disappears after delayed metadata-cache publication');
+ check(!m.contentEl.querySelector('.jacket-series-result'),'Newly owned book disappears after delayed metadata-cache publication');
  await m.load('42');
- check(!m.contentEl.querySelector('.folio-series-result'),'All-linked series has no book rows');
+ check(!m.contentEl.querySelector('.jacket-series-result'),'All-linked series has no book rows');
  const unlinked={...book,properties:{'litres-edition-id':'1'}};
  p.books=()=>[unlinked,{...book,path:'Synthetic/two.md',properties:{'litres-edition-id':'2',series:[{name:'Synthetic cycle'}]}}];
  await m.load('42');
@@ -37,7 +37,7 @@ try{
  m.attach=async(book,candidate,target)=>{attached={path:book.path,id:candidate.id,target};};
  link.click();for(let i=0;i<8;i++)await Promise.resolve();
  check(attached?.path==='Synthetic/one.md'&&attached.id==='1'&&attached.target.id==='42','Attachment targets exact existing note, candidate and selected series');
- check(!m.contentEl.querySelector('.folio-series-result'),'Successful attachment hides row before cache update');
+ check(!m.contentEl.querySelector('.jacket-series-result'),'Successful attachment hides row before cache update');
  check(m.contentEl.textContent.includes('No more books in this series'),'All-owned series explains empty result');
  check(m.contentEl.querySelector('input[aria-label="Series name"]'),'Manual series search available');
  check(m.contentEl.querySelector('select[aria-label="Series catalog"]'),'Provider choice available');

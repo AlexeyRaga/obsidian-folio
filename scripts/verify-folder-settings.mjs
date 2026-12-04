@@ -1,7 +1,7 @@
 /** Regression exercised through the current plugin's UI, with a synthetic provider only. */
 export async function verifyFolderSettings(evaluate) {
   const result = evaluate(`
-    const C=app.plugins.plugins.folio.remarkable.constructor;
+    const C=app.plugins.plugins.jacket.remarkable.constructor;
     let resolve,report;
     const pending=new Promise(r=>resolve=r);
     const integration=new C(app,{rootFolder:'',includeTags:[]},async()=>{},()=>'Synthetic/Library',async(_signal,progress)=>{report=progress;return pending;});

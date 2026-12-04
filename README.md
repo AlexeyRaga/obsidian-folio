@@ -1,9 +1,9 @@
-# Folio
+# Jacket
 
 Your book library in Obsidian: browse covers, track your reading, rate books and
 keep personal notes. Every book is an ordinary Markdown note in your vault.
 
-<img width="1152" height="891" alt="Folio book library" src="https://github.com/user-attachments/assets/40bd13e5-cc86-46ab-88a0-ce4cb11d4502" />
+![Jacket book library in Obsidian](docs/verification/jacket-gallery.png)
 
 ## Features
 
@@ -21,19 +21,29 @@ keep personal notes. Every book is an ordinary Markdown note in your vault.
 
 ## Install
 
-Folio is not yet listed in Obsidian’s Community Plugins directory.
+Jacket is not yet listed in Obsidian’s Community Plugins directory.
 
-1. Download **folio-<version>.zip** from
-   [GitHub Releases](https://github.com/AlexeyRaga/obsidian-folio/releases/latest).
-2. Extract it and copy the `folio` folder into `<your vault>/.obsidian/plugins/`.
-3. Restart Obsidian and enable **Folio** in **Settings → Community plugins**.
+1. Use a `jacket-<version>.zip` archive from
+   [GitHub Releases](https://github.com/AlexeyRaga/obsidian-jacket/releases) or
+   build it with `npm run package`. Earlier releases use the name Folio.
+2. Extract the `jacket` folder into `<your vault>/.obsidian/plugins/`.
+3. Restart Obsidian and enable **Jacket** in **Settings → Community plugins**.
 
 To update, replace `main.js`, `manifest.json`, `styles.css`, `LICENSE` and `NOTICE`
 in that folder. Keep your existing `data.json`.
 
+### Switching from our earlier Folio build
+
+Finish any open inline drafts, then disable that Folio installation before
+enabling Jacket. Your existing book notes, covers and annotations work as they
+are. Set Jacket's library folder to the same path. If you prefer to transfer
+settings, copy `data.json` from this project's original Folio installation to
+the new `jacket` folder before enabling Jacket. Reconnect reMarkable in Jacket
+on each device. Jacket uses its own SecretStorage key.
+
 ## Get started
 
-Open Folio from the ribbon or command palette, then choose **Add book** to search
+Open Jacket from the ribbon or command palette, then choose **Add book** to search
 for a book. Click its cover to view details, set a status or rating, and write notes
 using the pencil beside **My notes**. The checkmark returns to the rendered note;
 your changes save automatically. **Open note** opens the underlying Markdown file.
@@ -42,7 +52,7 @@ Use **Update metadata** for one book or **Update library** for a batch. Existing
 values and covers are preserved unless you explicitly choose to replace them.
 Books are stored in `Books/Library` by default.
 
-For reMarkable, open **Settings → Folio → reMarkable Cloud**, register once,
+For reMarkable, open **Settings → Jacket → reMarkable Cloud**, register once,
 select a source folder and refresh. See the [connection guide](docs/REMARKABLE.md).
 A reMarkable account is optional; the local library works without one.
 
@@ -74,7 +84,7 @@ npm run build
 npm run package
 ```
 
-The installable archive is `dist/folio-<version>.zip`. Develop with synthetic
+The installable archive is `dist/jacket-<version>.zip`. Develop with synthetic
 notes in a separate test vault; see [verification and project status](docs/PROGRESS.md).
 
 More details: [metadata and series](docs/METADATA.md) ·
@@ -82,7 +92,7 @@ More details: [metadata and series](docs/METADATA.md) ·
 
 ## Credits and license
 
-Folio is an independent book adaptation of [Reel](https://github.com/virus7976/2026-08-16_obsidian_plugin-movie-tracker_v1),
+Jacket is an independent book adaptation of [Reel](https://github.com/virus7976/2026-08-16_obsidian_plugin-movie-tracker_v1),
 based on version 0.9.69. It retains Reel’s recognizable interface while providing
 book metadata and reMarkable integration. Both plugins can coexist.
 

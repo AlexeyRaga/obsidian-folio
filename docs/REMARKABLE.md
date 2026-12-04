@@ -2,7 +2,7 @@
 
 ## Implemented boundary
 
-Folio has its own narrow read-only Cloud client. It does not load Tagged Sync,
+Jacket has its own narrow read-only Cloud client. It does not load Tagged Sync,
 read other plugin settings, use cookies or automate browser authentication.
 The only Cloud endpoints in the executable client are the official device/user
 token exchanges, `/sync/v4/root` and `/sync/v3/files/<hash>` for validated index,
@@ -33,17 +33,17 @@ possible firmware/scene formats.
 
 ## Connection in the isolated test vault
 
-Open Settings → Folio → reMarkable Cloud. Paste a device token or follow the
-link to the [official one-time registration page](https://my.remarkable.com/device/browser/connect)
-and enter its eight-character code. Later refreshes exchange the saved device
-token for an in-memory session; no recurring browser login is used.
+Open Settings → Jacket → reMarkable Cloud. Get an eight-character code from the
+[official one-time registration page](https://my.remarkable.com/device/browser/connect).
+Enter it under **Registration code** and choose **Connect**. Jacket stores the
+resulting device token automatically and uses it for later refreshes.
 
 The device token is stored only through Obsidian's supported SecretStorage,
-under `folio-remarkable-device-token`; settings contain just folder UUID and
-tag names. Folio does not copy or inspect other stored secrets. If the API is
+under `jacket-remarkable-device-token`; settings contain just folder UUID and
+tag names. Jacket does not copy or inspect other stored secrets. If the API is
 unavailable, connection fails with an update instruction rather than falling
 back to a plaintext settings file. The host controls encryption/storage and
-platform behavior; Folio makes no independent encryption or cross-device sync
+platform behavior; Jacket makes no independent encryption or cross-device sync
 claim. See [Obsidian's guide](https://github.com/obsidianmd/obsidian-developer-docs/blob/main/en/Plugins/Guides/Store%20secrets.md).
 Connect separately on each device. No token is requested in chat or frontmatter.
 
@@ -118,7 +118,7 @@ not a visually approved native Settings-window capture.
 The optional Sync annotations setting imports textual highlight fragments,
 modern glyph highlights, typed root-text runs and visible handwritten strokes.
 One source note per document UUID is linked from remarkable-annotations on the
-book. Personal book note bodies are never changed. Folio renders the source note
+book. Personal book note bodies are never changed. Jacket renders the source note
 in Annotations and exposes Open annotations. Page order is shared with position
 extraction; document UUID and page UUID remain explicit. Source provenance is a
 collapsed callout, with the document link and exact page ID. No unverified
@@ -181,7 +181,7 @@ provider responses or secrets are logged or saved into plugin settings.
 ### Rendering and bounds
 
 SVGs contain only local numeric vector shapes, with transparent background and
-no image, book background, text/OCR, script or remote asset. Folio displays them
+no image, book background, text/OCR, script or remote asset. Jacket displays them
 on a plain light canvas so dark ink remains visible under the dark theme; that
 canvas is CSS, not part of the SVG/book. Stroke widths/colors are a bounded
 approximation, not pixel-identical device brush simulation. Literal quoting

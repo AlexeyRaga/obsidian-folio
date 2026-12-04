@@ -1,4 +1,4 @@
-# Metadata workflows — Folio 0.6.0
+# Metadata workflows — Jacket 0.6.0
 
 ## User flows
 
@@ -67,7 +67,7 @@ Source refresh does not automatically select catalog editions. Sparse source fil
 
 **Fill details** in the toolbar (command: Fill missing book details) previews missing fields across the existing library, including books that already have covers. Uses a saved bibliographic edition first; a cover edition is only a fallback when no bibliographic edition identity exists and its provider/ID/provenance agree. Missing/ambiguous identities need Review; no title-based merging. Apply updates writes only reviewed empty fields and eligible managed titles. Covers are not redownloaded or replaced. Requests are paced; per-book failures remain retryable. Closing stops subsequent requests and retains proposals until plugin unload/restart.
 
-Titles matching `folio-managed-title` or the original `remarkable-name` can be replaced with a chosen catalog title. Manually changed titles are preserved. New cards record `folio-managed-title` and `folio-managed-filename`. Filenames use `Title (year) — Author.md`, omit unknown year/author, sanitize invalid characters and bound UTF-8 length. Collisions receive a short identity suffix; copies are not merged. Only unchanged managed filenames or exact legacy `reMarkable UUID.md` source names are eligible for automatic rename. Supported Obsidian fileManager rename preserves links. A manually renamed file is not reclaimed. The Update Folio-managed book filenames command also handles source-only cards.
+Titles matching `folio-managed-title` or the original `remarkable-name` can be replaced with a chosen catalog title. Manually changed titles are preserved. New cards record `folio-managed-title` and `folio-managed-filename`. Filenames use `Title (year) — Author.md`, omit unknown year/author, sanitize invalid characters and bound UTF-8 length. Collisions receive a short identity suffix; copies are not merged. Only unchanged managed filenames or exact legacy `reMarkable UUID.md` source names are eligible for automatic rename. Supported Obsidian fileManager rename preserves links. A manually renamed file is not reclaimed. The Update Jacket-managed book filenames command also handles source-only cards.
 
 `description` is ordinary frontmatter text with per-field catalog provenance. Provider HTML is converted to plain text without loading resources; existing descriptions stay protected. Long descriptions appear as four lines with Read more/Read less. Verified catalog page URLs appear as clickable View on Litres / View on Open Library links, with separate description/cover links where sources differ. See PROVIDERS.md for researched future providers.
 

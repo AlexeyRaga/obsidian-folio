@@ -37,89 +37,89 @@ const poll = async (code, predicate) => {
 };
 const click = (label) =>
   evaluate(
-    `const b=[...document.querySelectorAll('.folio-view button')].find(b=>b.textContent===${JSON.stringify(label)});if(!b)throw new Error('Button missing');b.click();return true;`,
+    `const b=[...document.querySelectorAll('.jacket-view button')].find(b=>b.textContent===${JSON.stringify(label)});if(!b)throw new Error('Button missing');b.click();return true;`,
   );
 const search = (value) =>
   evaluate(
-    `const e=document.querySelector('.folio-search-input');e.value=${JSON.stringify(value)};e.dispatchEvent(new Event('input'));return document.querySelectorAll('.folio-cell').length;`,
+    `const e=document.querySelector('.jacket-search-input');e.value=${JSON.stringify(value)};e.dispatchEvent(new Event('input'));return document.querySelectorAll('.jacket-cell').length;`,
   );
 const select = (label, value) =>
   evaluate(`
  if(${JSON.stringify(label)}==='Sort books'){
- document.querySelector('.folio-sort-btn').click();await Promise.race([new Promise(r=>requestAnimationFrame(r)),new Promise(r=>setTimeout(r,250))]);
+ document.querySelector('.jacket-sort-btn').click();await Promise.race([new Promise(r=>requestAnimationFrame(r)),new Promise(r=>setTimeout(r,250))]);
  [...document.querySelectorAll('.menu-item-title')].find(e=>e.textContent===${JSON.stringify({ title: "Title", author: "Author", rating: "Highest rated" }[value] ?? value)}).closest('.menu-item').click();
- }else if(document.querySelector('.folio-detail-controls')){
- [...document.querySelectorAll('.folio-detail-controls button')].find(e=>e.textContent===${JSON.stringify(value)}).click();
+ }else if(document.querySelector('.jacket-detail-controls')){
+ [...document.querySelectorAll('.jacket-detail-controls button')].find(e=>e.textContent===${JSON.stringify(value)}).click();
  }else{
- document.querySelector('.folio-filter-btn').click();
+ document.querySelector('.jacket-filter-btn').click();
  const group=${JSON.stringify(label === "Reading status" ? "status" : label)};
  const text=${JSON.stringify(value || (label === "Reading status" ? "All statuses" : `All ${label}`))};
- [...document.querySelectorAll('.folio-filter-sheet button')].find(e=>e.getAttribute('aria-label')==='Filter '+group+': '+text).click();
- [...document.querySelectorAll('.folio-filter-sheet button')].find(e=>e.textContent==='Done').click();
+ [...document.querySelectorAll('.jacket-filter-sheet button')].find(e=>e.getAttribute('aria-label')==='Filter '+group+': '+text).click();
+ [...document.querySelectorAll('.jacket-filter-sheet button')].find(e=>e.textContent==='Done').click();
  }return true;
 `);
 evaluate(
-  'const p=app.plugins.plugins.folio;p.settings.libraryFolder="Books/Library";p.settings.libraryLayout="grid";p.settings.librarySort="title";p.settings.librarySortFlip=false;await p.saveData(p.settings);return true;',
+  'const p=app.plugins.plugins.jacket;p.settings.libraryFolder="Books/Library";p.settings.libraryLayout="grid";p.settings.librarySort="title";p.settings.librarySortFlip=false;await p.saveData(p.settings);return true;',
 );
-cli("plugin:reload", "id=folio");
-cli("command", "id=folio:open-library");
+cli("plugin:reload", "id=jacket");
+cli("command", "id=jacket:open-library");
 await poll(
-  'return document.querySelectorAll(".folio-cell").length;',
+  'return document.querySelectorAll(".jacket-cell").length;',
   (n) => n >= 6,
 );
 const libraryCount = evaluate(
-  'return document.querySelectorAll(".folio-cell").length;',
+  'return document.querySelectorAll(".jacket-cell").length;',
 );
 check(search("ПРИМЕРОВА") === 1, "Cyrillic author search");
 check(search("North Coast") === 1, "Series search");
 search("");
 select("Reading status", "Paused");
 check(
-  evaluate('return document.querySelectorAll(".folio-cell").length;') === 1,
+  evaluate('return document.querySelectorAll(".jacket-cell").length;') === 1,
   "Status filter",
 );
 select("Reading status", "");
 select("genres", "Essays");
 check(
-  evaluate('return document.querySelectorAll(".folio-cell").length;') === 2,
+  evaluate('return document.querySelectorAll(".jacket-cell").length;') === 2,
   "Genre filter",
 );
 select("genres", "");
 click("Liked");
 check(
-  evaluate('return document.querySelectorAll(".folio-cell").length;') === 1,
+  evaluate('return document.querySelectorAll(".jacket-cell").length;') === 1,
   "Liked filter",
 );
 click("Liked");
 select("Sort books", "rating");
 check(
   evaluate(
-    'return document.querySelector(".folio-cell-title").textContent;',
+    'return document.querySelector(".jacket-cell-title").textContent;',
   ) === "Северный архив",
   "Highest rated sort",
 );
 select("Sort books", "title");
-cli("dev:screenshot", "path=/tmp/folio-gallery.png");
+cli("dev:screenshot", "path=/tmp/jacket-gallery.png");
 const notePath = "Books/Library/The Glass Orchard.md";
 const fullPath = vault + "/" + notePath;
 const before = await readFile(fullPath, "utf8");
 const body = (s) => s.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "");
 evaluate(
-  'Array.from(document.querySelectorAll(".folio-cell")).find(e=>e.textContent.includes("The Glass Orchard")).click();return true;',
+  'Array.from(document.querySelectorAll(".jacket-cell")).find(e=>e.textContent.includes("The Glass Orchard")).click();return true;',
 );
 check(
   evaluate(
-    'return document.querySelector(".folio-detail-controls button[aria-pressed=true]").textContent;',
+    'return document.querySelector(".jacket-detail-controls button[aria-pressed=true]").textContent;',
   ) === "Reading",
   "100% position does not finish a book",
 );
 await poll(
-  'return document.querySelector(".folio-my-notes")?.textContent.includes("Synthetic test note");',
+  'return document.querySelector(".jacket-my-notes")?.textContent.includes("Synthetic test note");',
   Boolean,
 );
 check(true, "My notes renders the card body");
 await poll(
-  'return document.querySelector(".folio-annotations")?.textContent.includes("navigation fixture");',
+  'return document.querySelector(".jacket-annotations")?.textContent.includes("navigation fixture");',
   Boolean,
 );
 check(true, "Annotations render from the separate linked note");
@@ -130,12 +130,12 @@ await poll(
 );
 check(
   evaluate(
-    'return document.querySelector(".folio-detail-controls button[aria-pressed=true]").textContent;',
+    'return document.querySelector(".jacket-detail-controls button[aria-pressed=true]").textContent;',
   ) === "Finished",
   "Finished persists and detail confirms current status",
 );
 evaluate(
-  'const star=document.querySelectorAll(".folio-star")[3];const r=star.getBoundingClientRect();star.dispatchEvent(new MouseEvent("click",{clientX:r.left+r.width*0.25,bubbles:true}));return true;',
+  'const star=document.querySelectorAll(".jacket-star")[3];const r=star.getBoundingClientRect();star.dispatchEvent(new MouseEvent("click",{clientX:r.left+r.width*0.25,bubbles:true}));return true;',
 );
 await poll(
   'return app.metadataCache.getCache("Books/Library/The Glass Orchard.md")?.frontmatter?.rating;',
@@ -153,7 +153,7 @@ check(
   ),
   "Unknown fields, lists and snapshot survive writes",
 );
-cli("dev:screenshot", "path=/tmp/folio-detail.png");
+cli("dev:screenshot", "path=/tmp/jacket-detail.png");
 click("Open note");
 await poll(
   "return app.workspace.getActiveFile()?.path;",
@@ -168,9 +168,9 @@ await poll(
   'return app.metadataCache.getCache("Books/Library/The Glass Orchard.md")?.frontmatter?.status;',
   (s) => s === "Paused",
 );
-cli("command", "id=folio:open-library");
+cli("command", "id=jacket:open-library");
 await poll(
-  'return document.querySelector(".folio-detail-controls button[aria-pressed=true]")?.textContent;',
+  'return document.querySelector(".jacket-detail-controls button[aria-pressed=true]")?.textContent;',
   (s) => s === "Paused",
 );
 check(true, "Return from edited note refreshes detail");
@@ -180,18 +180,18 @@ await poll(
   (p) => p === "Books/Annotations/Synthetic source.md",
 );
 check(true, "Open annotations resolves the linked source note");
-cli("command", "id=folio:open-library");
+cli("command", "id=jacket:open-library");
 click("Library");
 await poll(
-  'return document.querySelectorAll(".folio-cell").length;',
+  'return document.querySelectorAll(".jacket-cell").length;',
   (n) => n === libraryCount,
 );
 // Re-run after a restart: ratings and status come from Markdown, not plugin memory.
-cli("plugin:reload", "id=folio");
-cli("command", "id=folio:open-library");
+cli("plugin:reload", "id=jacket");
+cli("command", "id=jacket:open-library");
 check(
   evaluate(
-    'return [...document.querySelectorAll(".folio-cell")].find(e=>e.textContent.includes("The Glass Orchard")).textContent.includes("Paused");',
+    'return [...document.querySelectorAll(".jacket-cell")].find(e=>e.textContent.includes("The Glass Orchard")).textContent.includes("Paused");',
   ),
   "Status survives plugin reload",
 );
@@ -200,7 +200,7 @@ check(
   "No captured runtime errors",
 );
 await writeFile(
-  "/tmp/folio-ui-results.json",
+  "/tmp/jacket-ui-results.json",
   JSON.stringify({ vault, checks: results }, null, 2),
 );
 console.log(`${results.length} real Obsidian integration checks passed`);

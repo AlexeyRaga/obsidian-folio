@@ -12,7 +12,7 @@ export class BookFilters extends Modal {
     super(app);
   }
   onOpen(): void {
-    this.modalEl.addClass("folio-modal", "folio-filter-sheet");
+    this.modalEl.addClass("jacket-modal", "jacket-filter-sheet");
     this.paint();
   }
   onClose(): void {
@@ -22,21 +22,21 @@ export class BookFilters extends Modal {
   private paint(): void {
     const root = this.contentEl;
     root.empty();
-    root.createEl("h2", { cls: "folio-log-title", text: "Filters" });
+    root.createEl("h2", { cls: "jacket-log-title", text: "Filters" });
     const group = (
       label: string,
       key: "statuses" | "genres" | "lists",
       values: [string, string][],
     ) => {
-      const section = root.createEl("fieldset", { cls: "folio-filter-group" });
-      section.createEl("legend", { cls: "folio-field-label", text: label });
+      const section = root.createEl("fieldset", { cls: "jacket-filter-group" });
+      section.createEl("legend", { cls: "jacket-field-label", text: label });
       const chips = section.createDiv({
-        cls: "folio-chips",
+        cls: "jacket-chips",
         attr: { role: "group", "aria-label": label },
       });
       for (const [value, text] of values) {
         const b = chips.createEl("button", {
-          cls: "folio-chip",
+          cls: "jacket-chip",
           text,
           attr: {
             type: "button",
@@ -67,10 +67,10 @@ export class BookFilters extends Modal {
       ...STATUSES.map((v) => [v, v] as [string, string]),
       ["unset", "Status not set"],
     ]);
-    const reader = root.createEl("fieldset", { cls: "folio-filter-group" });
-    reader.createEl("legend", { cls: "folio-field-label", text: "Reader" });
+    const reader = root.createEl("fieldset", { cls: "jacket-filter-group" });
+    reader.createEl("legend", { cls: "jacket-field-label", text: "Reader" });
     const readerChips = reader.createDiv({
-      cls: "folio-chips",
+      cls: "jacket-chips",
       attr: { role: "group", "aria-label": "Reader" },
     });
     for (const [value, label] of [
@@ -79,7 +79,7 @@ export class BookFilters extends Modal {
       ["absent", "Not on reader"],
     ] as const) {
       const chip = readerChips.createEl("button", {
-        cls: "folio-chip",
+        cls: "jacket-chip",
         text: label,
         attr: {
           type: "button",
@@ -95,7 +95,7 @@ export class BookFilters extends Modal {
       };
     }
     reader.createDiv({
-      cls: "folio-muted",
+      cls: "jacket-muted",
       text: "Not on reader includes books without a reader link.",
     });
     for (const [label, key] of [
@@ -113,9 +113,9 @@ export class BookFilters extends Modal {
           ...values.map((v) => [v, v] as [string, string]),
         ]);
     }
-    const footer = root.createDiv({ cls: "folio-filter-footer" });
+    const footer = root.createDiv({ cls: "jacket-filter-footer" });
     const clear = footer.createEl("button", {
-      cls: "folio-btn",
+      cls: "jacket-btn",
       text: "Clear filters",
     });
     clear.onclick = () => {
@@ -128,7 +128,7 @@ export class BookFilters extends Modal {
       this.paint();
     };
     const done = footer.createEl("button", {
-      cls: "folio-btn mod-cta",
+      cls: "jacket-btn mod-cta",
       text: "Done",
     });
     done.onclick = () => this.close();

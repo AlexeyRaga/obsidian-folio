@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 const shim = `import assert from 'node:assert/strict';export const describe=(_name,fn)=>fn();let count=0;export const test=(name,fn)=>{fn();count++;console.log('PASS upstream '+name);};test.each=rows=>(name,fn)=>{for(const row of rows)test(name,()=>fn(...row));};export const expect=value=>({toBe:expected=>assert.equal(value,expected),toEqual:expected=>assert.deepEqual(value,expected),toBeUndefined:()=>assert.equal(value,undefined),toHaveLength:expected=>assert.equal(value.length,expected),toThrow:expected=>assert.throws(value,error=>expected===undefined||String(error).includes(expected))});process.on('beforeExit',()=>console.log(count+' retained parser tests passed'));`;
-const root = await mkdtemp(join(tmpdir(), "folio-parser-"));
+const root = await mkdtemp(join(tmpdir(), "jacket-parser-"));
 await writeFile(join(root, "shim.ts"), shim);
 const output = join(root, "tests.cjs");
 const result = await build({

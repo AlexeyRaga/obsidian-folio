@@ -3,7 +3,7 @@ import process from "process";
 import { builtinModules } from "module";
 
 const banner = `/*
-Folio — Obsidian plugin. Bundled file; edit src/ and rebuild.
+Jacket — Obsidian plugin. Bundled file; edit src/ and rebuild.
 */
 `;
 

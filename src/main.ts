@@ -26,8 +26,8 @@ import {
   RemarkableIntegration,
   SourceSettings,
 } from "./remarkable/integration";
-import { FOLIO_ICON, FOLIO_ICON_SVG } from "./ui/icon";
-import { FolioView, FOLIO_VIEW as VIEW } from "./ui/library";
+import { JACKET_ICON, JACKET_ICON_SVG } from "./ui/icon";
+import { JacketView, JACKET_VIEW as VIEW } from "./ui/library";
 interface Settings {
   libraryFolder: string;
   libraryLayout: "grid" | "dense" | "list";
@@ -36,7 +36,7 @@ interface Settings {
   libraryGroupSeries: boolean;
   remarkable: SourceSettings;
 }
-export default class FolioPlugin extends Plugin {
+export default class JacketPlugin extends Plugin {
   private dialogs = new Set<CatalogModal>();
   private localCoverDialogs = new Set<LocalCoverModal>();
   chooseLocalCover(book: Book): void {
@@ -70,7 +70,7 @@ export default class FolioPlugin extends Plugin {
       modal.open();
     } catch {
       new Notice(
-        "Folio: could not open the series editor. Reopen the book and try again.",
+        "Jacket: could not open the series editor. Reopen the book and try again.",
       );
     }
   }
@@ -193,7 +193,7 @@ export default class FolioPlugin extends Plugin {
     try {
       await this.saveData(this.settings);
     } catch {
-      new Notice("Folio: could not save view preferences.");
+      new Notice("Jacket: could not save view preferences.");
     }
   }
   async onload(): Promise<void> {
@@ -262,7 +262,7 @@ export default class FolioPlugin extends Plugin {
       async () => {
         await this.saveData(this.settings);
         for (const leaf of this.app.workspace.getLeavesOfType(VIEW))
-          if (leaf.view instanceof FolioView) leaf.view.refresh();
+          if (leaf.view instanceof JacketView) leaf.view.refresh();
       },
       () => this.settings.libraryFolder,
     );
@@ -272,9 +272,9 @@ export default class FolioPlugin extends Plugin {
       name: "Refresh reMarkable catalog and positions",
       callback: () => void this.remarkable.refresh(),
     });
-    addIcon(FOLIO_ICON, FOLIO_ICON_SVG);
-    this.registerView(VIEW, (leaf) => new FolioView(leaf, this));
-    this.addRibbonIcon(FOLIO_ICON, "Open Folio", () => void this.open());
+    addIcon(JACKET_ICON, JACKET_ICON_SVG);
+    this.registerView(VIEW, (leaf) => new JacketView(leaf, this));
+    this.addRibbonIcon(JACKET_ICON, "Open Jacket", () => void this.open());
     this.addCommand({
       id: "open-library",
       name: "Open book library",
@@ -297,12 +297,12 @@ export default class FolioPlugin extends Plugin {
     });
     this.addCommand({
       id: "organize-book-filenames",
-      name: "Update Folio-managed book filenames",
+      name: "Update Jacket-managed book filenames",
       callback: () =>
         void this.organizeFilenames().then(
           (r) =>
             new Notice(
-              `Folio filenames: ${r.renamed} renamed, ${r.failed} failed.`,
+              `Jacket filenames: ${r.renamed} renamed, ${r.failed} failed.`,
             ),
         ),
     });
@@ -311,7 +311,7 @@ export default class FolioPlugin extends Plugin {
       name: "Fill missing book details",
       callback: () => this.fillDetails(),
     });
-    this.addSettingTab(new FolioSettings(this.app, this));
+    this.addSettingTab(new JacketSettings(this.app, this));
   }
   async open(): Promise<void> {
     const leaf =
@@ -369,19 +369,19 @@ export default class FolioPlugin extends Plugin {
           loading: "lazy",
         },
       });
-    else el.createDiv({ cls: "folio-missing-cover", text: "No cover" });
+    else el.createDiv({ cls: "jacket-missing-cover", text: "No cover" });
   }
 }
-class FolioSettings extends PluginSettingTab {
+class JacketSettings extends PluginSettingTab {
   constructor(
-    app: FolioPlugin["app"],
-    private plugin: FolioPlugin,
+    app: JacketPlugin["app"],
+    private plugin: JacketPlugin,
   ) {
     super(app, plugin);
   }
   display(): void {
     this.containerEl.empty();
-    this.containerEl.createEl("h2", { text: "Folio" });
+    this.containerEl.createEl("h2", { text: "Jacket" });
     new Setting(this.containerEl)
       .setName("Book notes folder")
       .setDesc(
