@@ -644,3 +644,7 @@ Notes header follow-up: replaced text Edit/Done buttons with Obsidian clickable-
 ### 2026-12-04 — Public README refresh
 
 Fetched origin and rebased main (already current). Rewrote README around features, installation, first steps, concise compatibility/privacy limits and development links. Retained the owner's gallery screenshot. Removed historical implementation narrative and duplicated workflow/schema details; linked the maintained documentation instead. Updated pencil/checkmark notes instructions. Verified local links and git diff --check. No runtime changes.
+
+### 2026-12-04 — Release 0.9.0
+
+Prepared 0.9.0 with inline autosaving Markdown notes, standard pencil/check header controls and refreshed README. All 17 test suites passed; npm run package passed (typecheck, production build, installable ZIP), git diff --check clean. Native inline-note acceptance: 11 checks passed before release, with no subsequent runtime changes. Release notes: docs/releases/0.9.0.md. Publication uses the existing tagged GitHub Actions workflow.
