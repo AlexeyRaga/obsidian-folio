@@ -23,6 +23,21 @@ keep personal notes. Every book is an ordinary Markdown note in your vault.
 
 Jacket is not yet listed in Obsidian’s Community Plugins directory.
 
+### Install with BRAT
+
+1. In **Settings → Community plugins → Browse**, install and enable
+   [BRAT](https://github.com/TfTHacker/obsidian42-brat).
+2. Open the command palette and run **BRAT: Plugins: Add a beta plugin for
+   testing (with or without version)**.
+3. Enter `AlexeyRaga/obsidian-jacket`, choose **Latest**, and add the plugin.
+4. In **Settings → Community plugins**, enable **Jacket** if it isn't already
+   enabled.
+
+BRAT installs Jacket from GitHub Releases and can update it as new versions
+are published.
+
+### Install manually
+
 1. Use a `jacket-<version>.zip` archive from
    [GitHub Releases](https://github.com/AlexeyRaga/obsidian-jacket/releases) or
    build it with `npm run package`. Earlier releases use the name Folio.
